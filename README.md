@@ -2835,6 +2835,21 @@ The `README.md` and resulting skill from this example live at https://github.com
     podman kill skillcard
     ```
 
+    > **Bulk builds**: the single-image commands above are the canonical flow. To build **all** skill and agent images under `mta-ui/agentic-workflow/` (10 images, including the multi-skill bundles like `migiq` and the MCP-backed agent images like `rhda`/`citrus-tests`) and push them to quay.io in one pass, use the helper script — it encodes each image's Containerfile and build context (which differ per image; e.g. the `migiq` agent image builds from `migiq/agents/`, not the workflow root):
+    >
+    > ```bash
+    > # dry-run first — prints every build/push command without executing
+    > mta-ui/agentic-workflow/build-skill-images.sh --org <quay-org> --dry-run
+    > # build + push all images, tagged <tag> and latest (podman login to
+    > # registry.redhat.io and quay.io required first)
+    > mta-ui/agentic-workflow/build-skill-images.sh --org <quay-org> --tag 8.3.1 --push
+    > # subset + the SKILL.md discovery check from the steps above
+    > mta-ui/agentic-workflow/build-skill-images.sh --org <quay-org> --tag 8.3.1 --push --verify \
+    >     --images jboss-eap-7-to-8-skills,migiq-agent
+    > ```
+    >
+    > The script needs no `envsubst` (the Containerfiles carry only `ARG`s with defaults) and is CI-friendly: failures are collected and reported with a non-zero exit. After pushing, point the `SkillCard`/`Agent` CRs at `quay.io/<quay-org>/<name>:<tag>` — multi-skill bundles still require `subPath` on the `SkillCard`.
+
 ### Create your own rules
 
 Skills guide agents, but the analysis findings come from **rules** — YAML files processed by the [analyzer-lsp](https://github.com/konveyor/analyzer-lsp) engine. The [konveyor/rulesets](https://github.com/konveyor/rulesets) repository (source of the EAP 8, Jakarta EE, and OpenJDK rulesets in this PoC) maintains an authoring workflow as skills under [`.skills`](https://github.com/konveyor/rulesets/tree/main/.skills) (`create-new-rule.md`, `run-rule-tests.md`, `add-or-update-tests.md`), with format references under `.cursor/rules/`.

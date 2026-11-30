@@ -68,6 +68,8 @@ oc apply -f mta-ui/agentic-workflow/app-dependency-map/app-dependency-map-agent.
 oc apply -f mta-ui/agentic-workflow/app-dependency-map/app-dependency-map-workflow.yaml
 ```
 
+> To build this image locally with podman and push it to quay.io instead of the on-cluster binary build, use `mta-ui/agentic-workflow/build-skill-images.sh --org <quay-org> --images app-dependency-map-agent --push` (see the main README's [Create your own skills](README.md#create-your-own-skills) section).
+
 Verify the Hub contract independently:
 
 ```bash

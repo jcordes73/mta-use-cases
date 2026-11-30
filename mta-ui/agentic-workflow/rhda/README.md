@@ -109,6 +109,8 @@ oc apply -f mta-ui/agentic-workflow/rhda/rhda-agent.yaml
 oc apply -f mta-ui/agentic-workflow/rhda/rhda-agent-workflow.yaml
 ```
 
+> To build this image locally with podman and push it to quay.io instead of the on-cluster binary build, use `mta-ui/agentic-workflow/build-skill-images.sh --org <quay-org> --images rhda-agent --push` (see the main README's [Create your own skills](README.md#create-your-own-skills) section).
+
 Verify by firing a test `AgentRun` that asks the agent to list its tools,
 then checking the sandbox pod log for `MCP server started: rhda` (a failure
 logs `Failed to create MCP server ...`).
