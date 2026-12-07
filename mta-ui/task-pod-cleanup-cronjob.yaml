@@ -68,7 +68,7 @@ spec:
           serviceAccountName: task-pod-cleanup
           containers:
             - name: cleanup
-              image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+              image: registry.redhat.io/openshift4/ose-cli:latest
               imagePullPolicy: IfNotPresent
               command: ["/bin/bash", "-ec"]
               args:
