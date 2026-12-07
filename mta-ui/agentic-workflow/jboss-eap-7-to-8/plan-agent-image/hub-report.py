@@ -46,8 +46,16 @@ VALID_CATEGORIES = ("mandatory", "potential", "optional", "information")
 
 
 def yaml_str(s):
-    """Quote a string for single-line YAML embedding."""
-    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """Quote a string for single-line YAML embedding.
+
+    Escapes backslashes, quotes and control characters (notably newlines
+    from multi-line codeSnip excerpts) as YAML double-quoted escapes, so
+    the value always stays on one line.
+    """
+    s = str(s)
+    s = s.replace("\\", "\\\\").replace('"', '\\"')
+    s = s.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    return f'"{s}"'
 
 
 def group_by_rule(findings):
@@ -114,6 +122,19 @@ def build_manifest(findings):
         for f in fs:
             lines.append(f"  - file: {yaml_str(f['file'])}")
             lines.append(f"    message: {yaml_str(f.get('message') or name)}")
+            # Static-analysis parity: incidents may carry a 1-based line
+            # number and a verbatim excerpt of the offending code/config.
+            # Both are optional - older findings files keep working.
+            loc = f.get("line")
+            try:
+                loc = int(loc)
+            except (TypeError, ValueError):
+                loc = None
+            if loc is not None:
+                lines.append(f"    line: {loc}")
+            snip = f.get("codeSnip") or f.get("code_snip")
+            if snip:
+                lines.append(f"    codeSnip: {yaml_str(snip)}")
     lines.append(END_INSIGHTS)
 
     return "\n".join(lines) + "\n"
