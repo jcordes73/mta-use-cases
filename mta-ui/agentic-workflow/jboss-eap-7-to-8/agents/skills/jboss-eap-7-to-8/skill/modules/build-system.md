@@ -2,6 +2,33 @@
 
 Update Maven BOMs and dependencies before touching application code.
 
+## Scope constraint: the POM is frozen outside migration items
+
+Only dependencies that a migration item in this module or in
+`references/dependency-map.md` explicitly names may change (BOM swaps,
+`javax.*`/JBoss-spec coordinate replacements, removed artifacts, ORM and
+messaging upgrades). Everything else in `pom.xml` and any parent/module POM
+is frozen:
+
+- Do NOT bump, downgrade, or "modernize" the version of any third-party
+  dependency that no migration item names — no `mvn versions:*`, no
+  security-driven bumps, no "while we're at it" upgrades.
+- Do NOT change scope, exclusions, `optional` flags, classifier, or
+  `dependencyManagement` entries of untouched dependencies.
+- Do NOT re-sort, reformat, or whitespace-normalize the POM. Keep the diff
+  minimal: one `<dependency>`/`<properties>` entry per change, preserving
+  the file's existing formatting and ordering.
+- Do NOT remove a dependency that only *looks* related (e.g. another
+  `org.jboss.*` artifact) — removal only for the artifacts listed in
+  "Removed dependencies" and the dependency map.
+- If a build failure seems to require touching a frozen dependency, do not
+  change it silently: record the conflict in `docs/plan.md` under Notes
+  and stop that change.
+
+Rationale: the Hub tracks exact dependency coordinates (and the RHDA
+workflow scans them for CVEs) — gratuitous POM changes corrupt the
+dependency map and inflate the diff reviewers must audit.
+
 ## Steps
 
 1. Read `references/dependency-map.md`

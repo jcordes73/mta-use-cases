@@ -46,6 +46,14 @@ Execute in order. After each phase, run the project build and stop if it fails.
 
 Load each phase's module when starting that phase. Each module references mapping tables in `references/` — apply every row in the relevant table to the codebase. Use the before/after examples as guides for each transformation.
 
+## Change discipline (applies to every phase)
+
+Make the **minimal diff each migration item requires** — nothing more:
+
+- Touch only files and constructs a migration item (phase module or mapping row) names. Existing working code, configuration, and — especially — **third-party dependencies in `pom.xml` are frozen** unless an item explicitly names them (details in `modules/build-system.md`).
+- No opportunistic improvements: no version bumps, refactors, reformatting, comment removals, or dependency upgrades "while you're in the file".
+- If a fix seems to require a change no migration item covers, record it in `docs/plan.md` under Notes instead of applying it.
+
 ## Build gate
 
 After completing each phase:
@@ -75,7 +83,9 @@ static-analysis findings the plan was grounded in.
        "name": "javax.servlet imports",
        "description": "EAP 8 upgrades to Jakarta EE 10; all javax.* EE imports must become jakarta.*.",
        "file": "src/main/java/com/example/web/ExampleServlet.java",
-       "message": "replace javax.servlet.* imports with jakarta.servlet.*",
+       "line": 3,
+       "codeSnip": "import javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;",
+       "message": "EAP 8 (Jakarta EE 10) removed the javax.servlet API: replace the javax.servlet.* imports with jakarta.servlet.*.",
        "category": "mandatory",
        "effort": 3,
        "phase": "code"
@@ -91,12 +101,25 @@ static-analysis findings the plan was grounded in.
      root. If `/tmp/konveyor/hub-report/app-path` exists, prefix every
      path with it (`<app-path>/<relative path>`) — the Hub record is
      authoritative for the application's location in the checkout.
+   - `line` — the 1-based line number of the first affected line in the
+     file. Include it whenever you know it.
+   - `codeSnip` — a verbatim excerpt (a few lines) of the offending
+     source code or configuration **as it exists today**, copied exactly
+     from the file. This is what the Issues view shows under the
+     finding, mirroring the static analyzer's code snippets — do not
+     paraphrase, summarize, or include the fixed version.
+   - `message` — the file-specific reason and required change, in the
+     static-analysis message style: state **why** EAP 8 forces the
+     change (grounded in the phase module or mapping row) and **what**
+     to change. One sentence is enough.
+   - `description` — the rule-level reason, shared by all incidents of
+     this rule: why EAP 8 / Jakarta EE 10 requires this migration item.
    - `category` — `mandatory` for breaking-change items (the default),
      `potential` for advisory ones.
    - `phase` — the skill phase the item belongs to (`build-system`,
      `code`, `config`, `testing`, `additional`, `cleanup`).
-   - `name`, `description`, `message`, `effort` — fill from the plan;
-     do not invent values you did not determine while planning.
+   - `name`, `effort` — fill from the plan; do not invent values you
+     did not determine while planning.
 2. ALWAYS run the deterministic reporter once the findings file exists —
    do **not** decide yourself whether Hub reporting applies (the token
    file's presence is the decision, and the model has historically gotten
