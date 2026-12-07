@@ -1,0 +1,36 @@
+apiVersion: konveyor.io/v1alpha1
+kind: AgentWorkflow
+metadata:
+  name: jboss-eap-7-to-8-config
+  namespace: openshift-mta
+  labels:
+    konveyor.io/managed: "true"
+spec:
+  # Config-repository variant of jboss-eap-7-to-8: for repositories carrying
+  # server configuration, CLI scripts, or EE descriptors without a buildable
+  # Maven application. The validation gate replaces the Maven build gate.
+  guide: "Migrate a JBoss EAP 7 server configuration repository to JBoss EAP 8."
+  stages:
+    - name: plan
+      agentRef: jboss-eap-7-to-8-config-plan-agent
+      instructions: >-
+        Load the plan skill and follow its SKILL.md exactly.
+        Build the migration plan from the Kantra analysis results in .konveyor/analysis.json, reading the configuration files, CLI scripts, and layout for context.
+        Use the output structure defined in the plan SKILL.md as the exact structure for docs/plan.md — reproduce every required section and field.
+        Do not invent your own document structure.
+        Load the jboss-eap-7-to-8-config skill and inform the plan about migration mappings needed.
+        This skill has no Maven build gate: the plan's validation gate is the skill's validation gate (xmllint, CLI script checks, admin-mode boot when an EAP 8 installation is available).
+    - name: execute
+      agentRef: jboss-eap-7-to-8-config-execute-agent
+      instructions: >-
+        Load the execute skill and follow its SKILL.md exactly.
+        Execute each step in docs/plan.md to migrate the server configuration from JBoss EAP 7 to JBoss EAP 8.
+        Apply only changes a migration item in the skill's phase modules or mapping tables names — unrelated subsystems are frozen.
+        Create .konveyor/handoff.md and write your results as an ## Execute section in it, as defined in SKILL.md.
+    - name: verify
+      agentRef: jboss-eap-7-to-8-config-verify-agent
+      instructions: >-
+        Load the verify skill and follow its SKILL.md exactly.
+        Run the validation gate from docs/plan.md — xmllint on every changed XML, CLI script checks, and an admin-mode boot against EAP 8 when an installation is available — grounded in .konveyor/analysis.json and the ## Execute section of .konveyor/handoff.md.
+        Report checks that cannot run (no EAP 8 installation) as skipped, never as passed.
+        Append your results as a ## Verify section in .konveyor/handoff.md as defined in SKILL.md.

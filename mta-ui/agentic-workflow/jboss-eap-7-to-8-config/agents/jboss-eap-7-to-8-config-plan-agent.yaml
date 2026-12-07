@@ -1,0 +1,24 @@
+apiVersion: konveyor.io/v1alpha1
+kind: Agent
+metadata:
+  name: jboss-eap-7-to-8-config-plan-agent
+  namespace: openshift-mta
+  labels:
+    konveyor.io/managed: "true"
+spec:
+  # Derived image (plan-agent-image/Containerfile): stock mta-agent-java +
+  # the hub-report entrypoint wrapper and eap-config-hub-report.py reporter,
+  # so the plan stage can report its migration findings to the MTA Hub (the
+  # same mechanism as the jboss-eap-7-to-8 and rhda agent images). The
+  # execute and verify agents keep the stock image - their sandboxes get no
+  # Hub token file, so the reporter no-ops there.
+  image: image-registry.openshift-image-registry.svc:5000/openshift-mta/mta-jboss-eap-7-to-8-config-plan-agent:latest
+  skillCards:
+    # commit-when-done: a type: rule card (see mta-ui/agentic-rules/) - always-loaded
+    # commit instruction; without it a stage can end with uncommitted output
+    # and push nothing (the harness pushes committed work only).
+    - ref: commit-when-done
+    - ref: plan
+    - ref: jboss-eap-7-to-8-config
+  execution:
+    maxTurns: 200

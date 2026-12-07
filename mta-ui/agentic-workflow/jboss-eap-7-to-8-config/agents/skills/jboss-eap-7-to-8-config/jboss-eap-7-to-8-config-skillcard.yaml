@@ -1,0 +1,17 @@
+apiVersion: konveyor.io/v1alpha1
+kind: SkillCard
+metadata:
+  name: jboss-eap-7-to-8-config
+  namespace: openshift-mta
+spec:
+   image: image-registry.openshift-image-registry.svc:5000/openshift-mta/mta-jboss-eap-7-to-8-config-skills:latest
+   displayName: JBoss EAP 7 to 8 Configuration Migration Skill
+   version: "0.1.0"
+   description: Migrates JBoss EAP 7 server configuration repositories (standalone.xml, domain.xml, CLI scripts, deployment descriptors) to JBoss EAP 8, without a Maven application build.
+   type: skill
+   subPath: skill
+   tags:
+     - xml
+     - eap
+     - configuration
+     - migration
