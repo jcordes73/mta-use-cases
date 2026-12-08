@@ -111,13 +111,15 @@ def build_manifest(findings, app_path):
     lines.append(END_INSIGHTS)
 
     # DEPS: one TechDependency per unique GAV across findings.
+    # The section is REQUIRED even when no dependencies were collected -
+    # the hub rejects manifests missing any marker with HTTP 400.
     deps = {}
     for f in findings:
         gav = f.get("gav", "")
         if gav and ":" in gav and gav not in deps:
             deps[gav] = f.get("version", "")
+    lines.append(BEGIN_DEPS)
     if deps:
-        lines.append(BEGIN_DEPS)
         for i, (gav, version) in enumerate(sorted(deps.items())):
             if i:
                 lines.append("---")
@@ -128,7 +130,7 @@ def build_manifest(findings, app_path):
             lines.append("indirect: true")
             lines.append("labels:")
             lines.append("  - rhda")
-        lines.append(END_DEPS)
+    lines.append(END_DEPS)
 
     return "\n".join(lines) + "\n"
 

@@ -29,7 +29,12 @@ import sys
 import urllib.request
 
 # GS-delimited section markers, verbatim from the hub's shared/api.
+# The DEPS section is REQUIRED by the hub even when empty - omitting it
+# makes the analysis POST fail with HTTP 400 ("marker: BEGIN-DEPS not
+# found"), so it is always emitted (empty for migration reports, which
+# do not change the dependency set).
 BEGIN_MAIN, END_MAIN = "\x1DBEGIN-MAIN\x1D", "\x1DEND-MAIN\x1D"
+BEGIN_DEPS, END_DEPS = "\x1DBEGIN-DEPS\x1D", "\x1DEND-DEPS\x1D"
 BEGIN_INSIGHTS, END_INSIGHTS = "\x1DBEGIN-INSIGHTS\x1D", "\x1DEND-INSIGHTS\x1D"
 
 RULESET = "jboss-eap-7-to-8-config"
@@ -80,6 +85,10 @@ def build_manifest(findings):
 
     # MAIN: the Analysis resource.
     lines += [BEGIN_MAIN, "mode: hub-report", f"provider: {RULESET}", END_MAIN]
+
+    # DEPS: required by the hub (even when empty). Migration reports do
+    # not change the dependency set, so the section stays empty.
+    lines += [BEGIN_DEPS, END_DEPS]
 
     # INSIGHTS: one Insight per migration rule, one incident per finding
     # (file). The hub decodes each section as a stream of YAML documents
