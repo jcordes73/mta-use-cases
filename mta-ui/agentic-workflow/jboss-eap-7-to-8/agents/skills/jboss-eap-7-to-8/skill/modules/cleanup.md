@@ -44,12 +44,15 @@ Check all XML descriptors use Jakarta EE namespaces:
 - `beans.xml` — `https://jakarta.ee/xml/ns/jakartaee`
 - JAXB bindings — `https://jakarta.ee/xml/ns/jaxb`
 
-Also check **view files** (`*.xhtml`, `*.taglib.xml`) for legacy Facelets
-taglib URIs — Faces 4.0 does not resolve `java.sun.com` URIs and this class
-of miss is invisible to the descriptor namespace checks above:
+Also check **view files** (`*.xhtml`, `*.jsp`, `*.taglib.xml`) for legacy
+`java.sun.com` taglib URIs — Faces 4.0 does not resolve `java.sun.com/jsf`
+URIs and Jakarta JSTL 3.0 renamed the `/jsp/jstl/*` URIs to the
+`jakarta.tags` domain; this class of miss is invisible to the descriptor
+namespace checks above:
 
 ```
 grep -rn "java.sun.com/jsf" --include="*.xhtml" --include="*.taglib.xml" .
+grep -rn "java.sun.com/jsp/jstl" --include="*.jsp" --include="*.taglib.xml" .
 ```
 
 Exclude **generated build output** (`target/`, `ear/target/`) from all
@@ -59,10 +62,11 @@ build, not by migration items (record as observation only). Also note:
 execute's plan-amendment path (execute.md step 5) can apply these hits
 directly — see there.
 
-A hit maps to the `facelets-taglib-uri-update` pattern row
-(`references/pattern-map.md`). During execute, a hit with no matching plan
-item goes to the plan's Notes (planning blind spot — hand to verify stage);
-during verify, it is a migration defect.
+A hit maps to the `facelets-taglib-uri-update` pattern row (Facelets) or
+the `jstl-taglib-uri-update` row (JSP/JSTL) in `references/pattern-map.md`.
+During execute, a hit with no matching plan item goes to the plan's Notes
+(planning blind spot — hand to verify stage); during verify, it is a
+migration defect.
 
 **Stale comments are not findings:** comments or prose referencing renamed
 artifacts (e.g. a POM comment still saying "jakartaee8-with-tools BOM")
