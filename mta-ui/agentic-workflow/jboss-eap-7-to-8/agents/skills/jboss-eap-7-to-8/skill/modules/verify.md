@@ -107,6 +107,18 @@ findings JSON. If verification outcomes should reach the Hub, that is a
 new reporting requirement for the tooling owner — record it under the
 plan's Notes, not as a reporter invocation.
 
+**Proposed minimal round-trip (for the tooling owner's backlog):** each
+verify campaign produces evidence the Hub never sees — false-positive
+confirmations (e.g. `jbossxts-jakarta-replace` reported mandatory, verified
+no-edit), no-op verify rows, and runtime-validated fixes. Until the
+tooling defines a channel, do not invent one. The proposal on record: a
+`POST <hub>/analyses/<id>/verification-outcomes` attachment carrying one
+row per finding — `analysis_id`, `finding rule`, `outcome`
+(`runtime-verified` / `verified no-edit` / `false-positive` / `failed`),
+one-line evidence — so the Hub can learn which static findings to rank
+down. Record outcomes per finding in the plan's `## Verification results`
+table regardless, so the data exists when the channel does.
+
 ## 4. Record verification in the plan and close the loop
 
 Append `## Verification results` to `docs/plan.md`:

@@ -49,7 +49,10 @@ shared-parent blast-radius note in the finding's `message`.
 - **Module hierarchy:** list every POM in the tree and the parent chain. Flag any POM
   shared with sibling projects (a shared parent or repo-root aggregate) as a
   **blast-radius** item in the plan's Notes — a finding there mutates more than this
-  application.
+  application. For multi-module applications (a reactor with library/web/ear
+  sub-modules), also record the inter-module dependency direction and follow the
+  runbook in `modules/multi-module.md` (migration order, per-module change-sets,
+  gate strategy).
 - **Inverted blast radius (configuration-only repos):** one server configuration or
   CLI script typically serves many applications; record in the plan's Notes which
   applications consume the configuration — every config finding affects all of them.
@@ -61,6 +64,13 @@ shared-parent blast-radius note in the finding's `message`.
   and `RUN`/script lines in Dockerfiles or OpenShift assets)**, OpenShift/Docker assets.
 - **Toolchain:** record the JDK the build actually runs with. Prerequisite is JDK 11
   minimum, JDK 17 recommended.
+- **Effective compiler level (mandatory, every application plan):** resolve the
+  *effective* `maven.compiler.source`/`target`/`release` through the full parent
+  chain (`mvn help:evaluate -Dexpression=maven.compiler.source` per module, or read
+  the POM chain) and record the observed values. Inherited values count: a frozen
+  `jboss-parent:37` pins `-source/-target 8` even when the module POM says nothing.
+  Any effective level below 11 emits a `compiler-release-update` finding — this
+  check is not skippable when the property is absent from the module POM.
 
 ### 2. Map-coverage scan
 
@@ -77,6 +87,14 @@ starting greps (extend per row as needed):
 - `log4j` in POMs and `log4j.(properties|xml)` files — Log4j v1 removal
 - `${VAULT::` — vault expressions
 - `META-INF/services/javax\.` — ServiceLoader renames
+
+**Client-BOM findings wording:** the three EAP client-BOM rows are
+`verify` rows with **known no-edit outcomes** (coordinates retained,
+versions managed by `jboss-eap-ee` — answers in `dependency-map.md`).
+Emit them with the expected managed-version outcome stated in the
+`message` ("expected: no edit required — version managed by the
+`jboss-eap-ee` BOM; execute verifies via `dependency:tree`"), so execute
+records `verified, no edit required` instead of nudging toward an edit.
 
 Documentation scan (run over `README*`, `*.adoc`, `*.md`, and shipped HTML
 docs — these are plan items, not Open Questions, when a statement becomes
@@ -96,13 +114,17 @@ no `handler-chains.xml`):
   uses `http://java.sun.com/xml/ns/javaee` → namespace/schema update row
   (`handler-chains-xml-namespace-update`)
 
-View-layer patterns (run over every `*.xhtml`, `*.taglib.xml`, and
+View-layer patterns (run over every `*.xhtml`, `*.jsp`, `*.taglib.xml`, and
 `*.faces-config.xml`-referenced view in the tree — a proven planner blind
 spot: three campaign apps missed these):
 
 - `java\.sun\.com/jsf` in view files — Facelets taglib URIs
   (`facelets-taglib-uri-update`, pattern-map behavioral row; Faces 4.0 does
   not resolve `java.sun.com` URIs)
+- `java\.sun\.com/jsp/jstl` in `*.jsp` (and `*.taglib.xml`) — JSTL taglib
+  URIs (`jstl-taglib-uri-update`; Jakarta JSTL 3.0 uses `jakarta.tags.*`
+  URIs — separate from the Facelets row, hits JSP apps the Facelets scan
+  never sees)
 
 Configuration patterns (run over every `*.xml` descriptor in the tree and any shipped
 server configuration):
@@ -156,6 +178,28 @@ affected construct lives in test code, and so does its change; only test
 **code** or test-synthesized constructs take `phase: "testing"`.
 
 ### 3. Unmapped-artifact review (escalation path)
+
+**Spring on Jakarta EE 10 — hard blocker, not advisory (runtime-proven).**
+If the application uses Spring (`spring-*` artifacts in any POM, Spring XML
+namespaces in context files, `DispatcherServlet`/`ContextLoaderListener` in
+`web.xml`), the plan is **not complete** until the workspace owner makes a
+Spring-strategy decision — recorded as an Open Question that **blocks
+execute**, never an advisory note. Grounds: `spring-orm` 5.2.4 fails context
+boot on EAP 8 with `ClassNotFoundException: javax.persistence.EntityManagerFactory`
+against Hibernate 6 / Jakarta Persistence 3.1 (runtime-proven,
+`spring-kitchensink-basic`); Spring 5.x javax-based artifacts, Spring XML
+namespace URIs/XSDs, and test-harness pins have **zero map coverage**
+(gap-ledger). Upstream `8.1.x` dropped every `spring-*` quickstart for the
+same reason. The plan may be written, but its execute stage must not start
+while the decision is frozen.
+
+**Provisioning items carry verified target coordinates.** When emitting a
+deferred provisioning item (`eap-maven-plugin` provisioning, Galleon layers,
+feature packs), record the **verified target coordinates in the plan** —
+plugin GAV, layer set, feature-pack version — with the evidence that they
+resolve (local repository or configured remote). Each later execute run must
+be able to apply the item without re-deriving the coordinate set
+(`numberguess`, `app-client` both re-researched the same plugin shape).
 
 **Server configuration ownership.** The dominant rows in `references/config-map.md`
 target `standalone.xml`/`domain.xml` (Elytron, messaging, mod_cluster, Undertow
@@ -240,6 +284,20 @@ dependency-coordinate change belongs in the same set as the import changes that
 reference it. The phase order gives a coarse ordering; refine within a phase in the
 plan tables.
 
+- **Expected-green notes must state coupling explicitly.** Per-change-set
+  "expected green" annotations systematically contradicted the plan's own
+  CS1→CS2 coupling in 5+ execute runs (build-system sets that gate green
+  only together with their code-set). Either omit the note, or state the
+  coupling in the note itself: "CS1 gates green **only together with CS2**
+  (coordinate swap removes the old API before the import migration)".
+  An expected-green note that contradicts the plan's own change-set
+  coupling is a plan-quality defect.
+- **Keep OQ-dependent riders out of mandatory change-sets.** An item whose
+  application awaits an Open-Question decision (advisory riders, deferred
+  verifications) goes in its own advisory change-set at the end — mixing
+  them into mandatory sets muddies every item's disposition when the OQ
+  freezes (`spring-resteasy` evidence).
+
 ### 8. Effort rubric (deterministic — use for the `effort` field)
 
 | effort | meaning |
@@ -262,14 +320,21 @@ Two overrides:
 ### 9. Write the plan and report
 
 Write `docs/plan.md` from the template below, then follow
-"Report planning findings to the MTA Hub" in `SKILL.md`.
+**"Report planning findings to the MTA Hub"** at the end of this module.
 
 ## Plan template
 
 ```markdown
 # Migration Plan: <app> — JBoss EAP 7.4 → 8.0
 
-Skill: jboss-eap-7-to-8 · Target project: <path> · Project type: <application | configuration-only | documentation-only | mixed> · Build tool: <tool | configuration-only>
+Skill: jboss-eap-7-to-8 · Target project: <path> · Project type: <application | configuration-only | documentation-only | mixed> · Build tool: <tool | configuration-only> · Run status: <planned (not started) | in progress | completed | aborted (reverted)>
+
+`Run status` is written by planning as `planned (not started)` and maintained
+by execute (see `modules/execute.md`): `in progress` at run start, `completed`
+at the end, and — critical for workspaces where runs may be reverted —
+`aborted (reverted)` with a note describing exactly what was unwound. A plan
+whose status is `aborted (reverted)` must never be treated as applied work:
+the next run re-executes its change-sets from the recorded base commit.
 
 ## Prerequisite checks
 - EAP 7.4 baseline / PicketBox → Elytron applicability / JDK toolchain observed
@@ -293,3 +358,113 @@ Gap reporting: skill gaps and plan-quality findings discovered while planning
 go in your run reply (not the plan) — the orchestrator triages them into
 `references/gap-ledger.md`.                 (findings count; reporter outcome, verbatim)
 ```
+
+## Report planning findings to the MTA Hub
+
+This step belongs to **planning only** — run it once `docs/plan.md` has
+been written, never during the execute or verify stages (execute.md and
+verify.md both forbid re-running the reporter).
+
+While building the plan you identified which of this skill's migration
+items (phase modules and reference mapping rows) apply to the application's
+code. Every applicable item is a **finding**: the exact change needed, in
+the exact file, with its phase. Report them to the MTA Hub so they appear
+as first-class issues in the application's Issues view — alongside the
+static-analysis findings the plan was grounded in. Findings are one
+object per (**mapping row, affected file**) pair: multiple constructs in the
+same file covered by the same row merge into a single finding with a
+representative `codeSnip`, and rows duplicated across maps (the same change
+described in dependency-map and pattern-map) report **once** under the
+canonical slug from `references/rule-slugs.md`.
+
+1. Collect the findings into a JSON file at the run's **findings path** —
+   `<findings-path>`, set by the invoking tool (the campaign convention is
+   `/tmp/opencode/eap-findings-<app>.json`; default to
+   `/tmp/eap-findings.json` when the invoking tool sets none). The file is
+   a list of objects, one per (mapping row, affected file) pair:
+   ```json
+   [
+     {
+       "rule": "javax-to-jakarta-namespace",
+       "name": "javax.servlet imports",
+       "description": "EAP 8 upgrades to Jakarta EE 10; all javax.* EE imports must become jakarta.*.",
+       "file": "src/main/java/com/example/web/ExampleServlet.java",
+       "line": 3,
+       "codeSnip": "import javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;",
+       "message": "EAP 8 (Jakarta EE 10) removed the javax.servlet API: replace the javax.servlet.* imports with jakarta.servlet.*.",
+       "category": "mandatory",
+       "effort": 3,
+       "phase": "code"
+     }
+   ]
+   ```
+   Field rules:
+   - `rule` (mandatory) — MUST come from the canonical registry in
+     `references/rule-slugs.md` (e.g. `javax-to-jakarta-namespace`,
+     `jboss-eap-bom-rename`, `log4j1-removal`). Never invent a variant of
+     an existing slug — the Hub groups incidents by `rule`. If a map row
+     has no registry entry, derive one per the registry's scheme and add
+     it there in the same run.
+   - `file` (mandatory) — the affected file, relative to the repository
+     root. If `/tmp/konveyor/hub-report/app-path` exists, prefix every
+     path with it (`<app-path>/<relative path>`) — the Hub record is
+     authoritative for the application's location in the checkout.
+   - `line` — the 1-based line of the **primary affected construct** (the
+     deepest affected line, e.g. the `<artifactId>`, not the enclosing
+     `<dependency>`). Include it whenever you know it.
+   - `codeSnip` — a verbatim excerpt (a few lines) of the offending
+     source code or configuration **as it exists today**, copied exactly
+     from the file. This is what the Issues view shows under the
+     finding, mirroring the static analyzer's code snippets — do not
+     paraphrase, summarize, or include the fixed version. It may include
+     minimal enclosing context (e.g. the opening `<dependency>` tag)
+     starting **at most 3 lines above** the `line` anchor.
+   - For rows with **no static footprint** (project-level behavioral rows
+     such as lazy module loading or CDI discovery defaults that apply to
+     synthesized archives), anchor `file` at the module build file
+     (`pom.xml`) with `line: 1` and **omit** `codeSnip`; state the
+     project-level scope explicitly in `message`.
+   - `message` — the file-specific reason and required change, in the
+     static-analysis message style: state **why** EAP 8 forces the
+     change (grounded in the phase module or mapping row) and **what**
+     to change. One sentence is enough.
+   - `description` — the rule-level reason, shared by all incidents of
+     this rule: why EAP 8 / Jakarta EE 10 requires this migration item.
+   - `category` — `mandatory` for breaking-change items (the default),
+     `potential` for advisory ones.
+   - `phase` — the skill phase the item belongs to (`build-system`,
+     `code`, `config`, `testing`, `additional`, `cleanup`).
+   - `name`, `effort` — fill from the plan; use the 1–5 effort rubric in
+     step 8; do not invent values you did not determine while planning.
+2. ALWAYS run the deterministic reporter once the findings file exists —
+   do **not** decide yourself whether Hub reporting applies (the token
+   file's presence is the decision, and the model has historically gotten
+   that wrong). The script makes the decision and no-ops safely (exit 0)
+   when the run is not provisioned for reporting or when there are no
+   findings:
+   ```bash
+   python3 /usr/local/bin/eap-hub-report.py --findings <findings-path>
+   ```
+   It reads the Hub URL, application ID and bearer token from
+   `/tmp/konveyor/hub-report/` (provisioned by this image's entrypoint).
+   With zero findings, still write the file (as `[]`) and run the
+   reporter — it prints "no planning findings" and exits 0.
+3. Record the outcome in `docs/plan.md` (a `## Hub reporting` section)
+   and the handoff, verbatim from the script's output:
+   - `reported to the MTA Hub as analysis <id>` (when it printed the JSON
+     with an `analysis_id`), or
+   - `hub reporting skipped: <the script's line>` (no token / no findings), or
+   - `hub reporting skipped: reporter script not found at /usr/local/bin/eap-hub-report.py`
+     (script absent — the run is not provisioned for Hub reporting; keep the
+     findings file and carry the findings in `docs/plan.md`).
+4. If the POST fails, report the error in the plan and continue — the
+   git-committed plan still carries the findings.
+
+**Scanner first, model second:** when `scripts/eap-scan.py` is available,
+run it over the checkout to produce the deterministic pattern findings
+(the planning-scan greps as data, see `scripts/scan-patterns.json`), then
+review and extend its output with the scans it cannot express (conditional
+descriptor scans, behavioral rows, documentation scan). The scanner
+eliminates the proven blind-spot variance — it never forgets the
+conditional scans; you still own the judgment calls. Validate every
+finding's `rule` against `references/rule-slugs.md` before reporting.

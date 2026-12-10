@@ -72,6 +72,29 @@ Update namespaces in all EE deployment descriptors:
 - `persistence.xml`: namespace → `https://jakarta.ee/xml/ns/persistence`, version → `3.1`
 - JAXB binding files: `http://java.sun.com/xml/ns/jaxb` → `https://jakarta.ee/xml/ns/jaxb`
 
+### Schema-validation tooling (Jakarta EE 10 XSDs)
+
+`xmllint --noout` alone only proves well-formedness. For schema-aware
+validation of migrated descriptors, provision the XSD set once per
+workspace:
+
+1. Download the Jakarta EE 10 schemas from `https://jakarta.ee/xml/ns/jakartaee/`
+   — at minimum `jakartaee_10.xsd`, `web-app_6_0.xsd`, `ejb-jar_4_0.xsd`,
+   `persistence_3_1.xsd`, `beans_4_0.xsd`, `faces-config_4_0.xsd`, and the
+   handler-chains XSD named in `rule-slugs.md` (`handler-chains-xml-namespace-update`).
+2. The Jakarta schemas import XML Schema / namespace documents from W3C
+   URLs — either allow network fetch during validation, or set up an XML
+   catalog (`/etc/xml/catalog` or `XML_CATALOG_FILES`) mapping the W3C and
+   jakarta.ee URLs to local copies.
+3. Record in the plan which XSDs were provisioned and where — descriptor
+   findings that were validated only as well-formed (no schema) must say so;
+   schema-validated evidence outranks `xmllint --noout` evidence.
+4. A locally provisioned EAP 8 server home is an alternative source: its
+   `docs/schema/` directory ships the XSDs the server itself validates
+   against (execute-verified for `jboss-deployment-structure-1_2.xsd` and
+   `singleton-deployment_1_0.xsd`) and is authoritative for
+   server-accepted descriptor versions.
+
 ### ServiceLoader files
 - Rename all `META-INF/services/javax.*` files to `META-INF/services/jakarta.*`
 

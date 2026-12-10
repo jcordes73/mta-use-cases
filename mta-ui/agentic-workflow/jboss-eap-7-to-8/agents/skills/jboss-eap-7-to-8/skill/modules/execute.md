@@ -16,6 +16,13 @@ the findings JSON — it is the planning record the Hub already consumed.
 - Confirm every change-set's items still match the working tree (`git status`
   must be clean of unrelated edits before you start; if it is not, stop and
   ask the user).
+- **Record the base commit** (`git rev-parse HEAD`) in the execution log —
+  it anchors the run's diff scope and the unwind procedure (step 2).
+- **Set the plan's `Run status` to `in progress`** (header field, see the
+  plan template in `modules/planning.md`). A run that is interrupted or
+  reverted must update it before stopping: `completed` or
+  `aborted (reverted)` — an in-progress-or-stale status on an abandoned
+  plan is how half-migrated trees happen silently (`websocket-hello`).
 - Note the Open Questions: they are **frozen during execute**. If an item's
   correct change depends on an unresolved Open Question (e.g. an unverified
   BOM coordinate), skip the item, mark it `blocked (OQ-n)` in the execution
@@ -57,6 +64,20 @@ For each change-set from the plan, apply its items sorted by phase
   shows the item requires no edit at all (e.g. the coordinate is unchanged
   in EAP 8), record the evidence and that status — do not
   force a change to justify the finding.
+
+**Commit per change-set.** After a change-set's gate passes and its diff
+review is recorded, commit the change-set as its own commit:
+
+```
+git add -A && git commit -m "EAP8 CS<n> <app>: <change-set name> (gate: PASS)"
+```
+
+(When the user or orchestrator directs otherwise — e.g. a single squashed
+commit — record the deviation in the execution log and follow it.) The
+per-change-set commits are the unwind mechanism: a reverted or aborted run
+rolls back change-set by change-set (`git revert` / `git reset` to the base
+commit), instead of leaving an unbuildable half-state whose applied items
+are only reconstructible from the execution log (`websocket-hello`).
 
 ## 3. Self-review the diff after each change-set
 
@@ -145,7 +166,13 @@ change-set containing that phase's items completes):
 
 Record the gate outcome in the plan's execution log: `PASS` or
 `FAIL: <first error>` — a failed gate stops the run before the next
-change-set.
+change-set. **Gate outcomes are per change-set; item statuses are per
+item** — a change-set whose gate fails for an *unrelated, unmapped* break
+still records each item's own status normally (`applied`, etc.) plus the
+FAIL line naming the unmapped error; the gate failure does not retroactively
+fail the items (`spring-resteasy` evidence). For potential items whose
+validation is a smoke test rather than a build step, use `gate: n/a (smoke
+test — verify stage)` in the change-set header.
 
 ## 5. Cleanup phase runs as verification, not as a change source
 
@@ -153,12 +180,16 @@ change-set.
 was missed (leftover `javax.*` imports, legacy security references, stale
 descriptor namespaces). It produces no new edits beyond items the plan
 already names — **with one exception**: a sweep hit that matches a
-*canonical map row* (e.g. `facelets-taglib-uri-update` URIs in a view) may
-be applied via an explicit **plan amendment**: add the item to the plan's
-Change-sets (marked `amended during execute (map-row: <slug>)`), apply the
-row's transformation, and surface it in the review report's change table.
-The map row is the authorization; anything **unmapped** still goes to the
-plan's Notes only — never improvised. This closes the ownership gap for
+*canonical map row* (e.g. `facelets-taglib-uri-update` URIs in a view, or a
+documentation row `documentation-version-refs-update` in shipped prose)
+may be applied via an explicit **plan amendment**: add the item to the
+plan's Change-sets (marked `amended during execute (map-row: <slug>)`),
+apply the row's transformation, and surface it in the review report's
+change table. This applies equally to stale-doc sweep observations — a
+doc hit matching the canonical documentation row is amendable, not just
+`observed` (the doc-backfill wave authorization). The map row is the
+authorization; anything **unmapped** still goes to the plan's Notes only —
+never improvised. This closes the ownership gap for
 mandatory, runtime-breaking defects that planning's scan missed (the
 facelets blind spot hit 8 campaign apps) while keeping unmapped constructs
 frozen.
@@ -169,6 +200,7 @@ Append an `## Execution log` section to `docs/plan.md`:
 
 ```
 ## Execution log
+Base commit: <git rev-parse HEAD recorded at run start>
 ### Change-set 1 — <name>            (gate: PASS, N files)
 | item | finding rule | file | status |
 |------|---------------|------|--------|
@@ -177,14 +209,23 @@ Append an `## Execution log` section to `docs/plan.md`:
 ### Change-set 2 — …                  (gate: FAIL: …, run stopped)
 ```
 
-When two change-sets were merged under the coupled-compile-boundary rule,
-record the merge explicitly so the gate count stays reconstructable:
+`N files` counts the files this run's edits touched. In a **merged
+change-set containing pre-applied shared-parent items**, the count is
+ambiguous by construction — disambiguate explicitly:
 
 ```
-### Change-set 1+2 (merged) — build-system + code   (gate: PASS, N files)
+### Change-set 1+2 (merged) — build-system + code   (gate: PASS, 6 files this run; 2 of 8 items already applied (shared parent))
 > CS1 gated alone failed at POM model-building (`version missing for
 > org.jboss.spec.javax.*`) — the plan's own CS1→CS2 coupling, merged per
 > execute.md step 4; single gate covers both.
+```
+
+For `evaluated, deferred (OQ-n)` items whose verification completed
+against a `verify`-target, the status alone is not enough — record the
+evidence inline so the verify stage can reconcile without re-deriving:
+
+```
+| 3.2 | eap-client-bom-replace | pom.xml | evaluated, deferred (OQ-1) — resolved 8.0.0.GA-redhat-00009 from jboss-eap-ee BOM (dependency:tree evidence 2026-06-12); application awaits OQ-1 owner decision |
 ```
 
 Statuses: `applied` ·
@@ -214,7 +255,10 @@ verified) · `blocked (OQ-n)` · `not applicable (verified during planning)` ·
 
 The execution log is the handoff to any verify stage and to the user: after
 the run it must be possible to reconstruct every applied change from the plan
-alone.
+alone. **Close the run status**: set the plan header's `Run status` to
+`completed`, or — if the run was stopped and its changes reverted —
+`aborted (reverted)` with a note naming what was unwound and the base
+commit to re-execute from.
 
 **Report skill gaps in your run reply** — constructs that needed a judgment
 call no map row covers, statuses that didn't fit, plan-quality patterns.

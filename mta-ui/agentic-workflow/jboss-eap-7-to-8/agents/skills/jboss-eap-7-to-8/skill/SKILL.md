@@ -4,6 +4,7 @@ description: Migrates JBoss EAP 7.x applications to JBoss EAP 8.0. Use when
   upgrading a JBoss Enterprise Application Platform project from version 7 to 8.
 license: Apache-2.0
 metadata:
+  version: 2.0.0
   source: jboss-eap-7
   target: jboss-eap-8
   language: java
@@ -14,6 +15,7 @@ metadata:
     - https://www.dbi-services.com/blog/from-jboss-eap-7-to-8-what-really-changed/
   generated_by: migration-skills-generator
   generated_at: 2026-06-12T00:00:00Z
+  updated_at: 2026-12-10T00:00:00Z
 ---
 
 # JBoss EAP 7 to 8 Migration
@@ -42,6 +44,11 @@ Execute in order. After each phase, run the validation gate (see "Validation gat
 
 6. **Cleanup** — Remove old `javax.*` EE imports, verify no legacy security references, validate deployment descriptors. Module: `modules/cleanup.md`
 
+Multi-module applications (Maven reactors, shared parent POMs, shared
+library modules) follow the runbook in `modules/multi-module.md` —
+topological migration order, per-module change-sets, gate strategy, and
+shared-module ownership.
+
 ## How to use
 
 Start with the **planning phase** (`modules/planning.md`) — it produces `docs/plan.md`
@@ -56,6 +63,17 @@ Finally, run the **verify stage** (`modules/verify.md`) when a provisioned
 EAP 8 server is available — it consumes the execution artifacts and closes
 the runtime-validation items they carry forward. (Hub reporting stays at
 plan stage only; see below.)
+
+**Deterministic tooling** (when present in this directory):
+
+- `scripts/eap-scan.py` — the planning map-coverage scan as data
+  (`scripts/scan-patterns.json`); run it first during planning, then
+  review/extend its output (see `modules/planning.md`).
+- `scripts/run-tests.py` — regression gate for the scanner over
+  `testdata/`; run it after any change to the scan patterns, maps, or
+  slug registry.
+- `/usr/local/bin/eap-hub-report.py` — the MTA Hub reporter (provisioned
+  by the run image; planning calls it, never execute/verify).
 
 ## Knowledge flow between stages
 
@@ -116,106 +134,11 @@ Each phase module's "Build gate" section lists phase-specific checks — run tho
 
 ## Report planning findings to the MTA Hub (plan stage only)
 
-The full planning procedure this section belongs to — project inventory,
-map-coverage scan, unmapped-artifact review, transitive dependency analysis,
-behavioral risk review, verification strategy, change-set ordering, and the
-`docs/plan.md` template — is defined in `modules/planning.md`.
-
-This step belongs to **planning only** — run it once `docs/plan.md` has
-been written, never during the execute or verify stages.
-
-While building the plan you identified which of this skill's migration
-items (phase modules and reference mapping rows) apply to the application's
-code. Every applicable item is a **finding**: the exact change needed, in
-the exact file, with its phase. Report them to the MTA Hub so they appear
-as first-class issues in the application's Issues view — alongside the
-static-analysis findings the plan was grounded in. Findings are one
-object per (**mapping row, affected file**) pair: multiple constructs in the
-same file covered by the same row merge into a single finding with a
-representative `codeSnip`, and rows duplicated across maps (the same change
-described in dependency-map and pattern-map) report **once** under the
-canonical slug from `references/rule-slugs.md`.
-
-1. Collect the findings into a JSON file at `/tmp/eap-findings.json` — a
-   list of objects, one per (mapping row, affected file) pair:
-   ```json
-   [
-     {
-       "rule": "javax-to-jakarta-namespace",
-       "name": "javax.servlet imports",
-       "description": "EAP 8 upgrades to Jakarta EE 10; all javax.* EE imports must become jakarta.*.",
-       "file": "src/main/java/com/example/web/ExampleServlet.java",
-       "line": 3,
-       "codeSnip": "import javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;",
-       "message": "EAP 8 (Jakarta EE 10) removed the javax.servlet API: replace the javax.servlet.* imports with jakarta.servlet.*.",
-       "category": "mandatory",
-       "effort": 3,
-       "phase": "code"
-     }
-   ]
-   ```
-   Field rules:
-   - `rule` (mandatory) — MUST come from the canonical registry in
-     `references/rule-slugs.md` (e.g. `javax-to-jakarta-namespace`,
-     `jboss-eap-bom-rename`, `log4j1-removal`). Never invent a variant of
-     an existing slug — the Hub groups incidents by `rule`. If a map row
-     has no registry entry, derive one per the registry's scheme and add
-     it there in the same run.
-   - `file` (mandatory) — the affected file, relative to the repository
-     root. If `/tmp/konveyor/hub-report/app-path` exists, prefix every
-     path with it (`<app-path>/<relative path>`) — the Hub record is
-     authoritative for the application's location in the checkout.
-   - `line` — the 1-based line of the **primary affected construct** (the
-     deepest affected line, e.g. the `<artifactId>`, not the enclosing
-     `<dependency>`). Include it whenever you know it.
-   - `codeSnip` — a verbatim excerpt (a few lines) of the offending
-     source code or configuration **as it exists today**, copied exactly
-     from the file. This is what the Issues view shows under the
-     finding, mirroring the static analyzer's code snippets — do not
-     paraphrase, summarize, or include the fixed version. It may include
-     minimal enclosing context (e.g. the opening `<dependency>` tag)
-     starting **at most 3 lines above** the `line` anchor.
-   - For rows with **no static footprint** (project-level behavioral rows
-     such as lazy module loading or CDI discovery defaults that apply to
-     synthesized archives), anchor `file` at the module build file
-     (`pom.xml`) with `line: 1` and **omit** `codeSnip`; state the
-     project-level scope explicitly in `message`.
-   - `message` — the file-specific reason and required change, in the
-     static-analysis message style: state **why** EAP 8 forces the
-     change (grounded in the phase module or mapping row) and **what**
-     to change. One sentence is enough.
-   - `description` — the rule-level reason, shared by all incidents of
-     this rule: why EAP 8 / Jakarta EE 10 requires this migration item.
-   - `category` — `mandatory` for breaking-change items (the default),
-     `potential` for advisory ones.
-   - `phase` — the skill phase the item belongs to (`build-system`,
-     `code`, `config`, `testing`, `additional`, `cleanup`).
-   - `name`, `effort` — fill from the plan; use the 1–5 effort rubric in
-     `modules/planning.md` (step 8); do not invent values you
-     did not determine while planning.
-2. ALWAYS run the deterministic reporter once the findings file exists —
-   do **not** decide yourself whether Hub reporting applies (the token
-   file's presence is the decision, and the model has historically gotten
-   that wrong). The script makes the decision and no-ops safely (exit 0)
-   when the run is not provisioned for reporting or when there are no
-   findings:
-   ```bash
-   python3 /usr/local/bin/eap-hub-report.py --findings /tmp/eap-findings.json
-   ```
-   It reads the Hub URL, application ID and bearer token from
-   `/tmp/konveyor/hub-report/` (provisioned by this image's entrypoint).
-   With zero findings, still write the file (as `[]`) and run the
-   reporter — it prints "no planning findings" and exits 0.
-3. Record the outcome in `docs/plan.md` (a `## Hub reporting` section)
-   and the handoff, verbatim from the script's output:
-   - `reported to the MTA Hub as analysis <id>` (when it printed the JSON
-     with an `analysis_id`), or
-   - `hub reporting skipped: <the script's line>` (no token / no findings), or
-   - `hub reporting skipped: reporter script not found at /usr/local/bin/eap-hub-report.py`
-     (script absent — the run is not provisioned for Hub reporting; keep the
-     findings file and carry the findings in `docs/plan.md`).
-4. If the POST fails, report the error in the plan and continue — the
-   git-committed plan still carries the findings.
-
-Never hand-write the analysis manifest YAML — the reporter owns the
-format.
+Planning reports its findings to the MTA Hub so they appear as first-class
+issues in the application's Issues view — alongside the static-analysis
+findings the plan was grounded in. The full procedure (findings file schema,
+field rules, the deterministic reporter invocation, and the outcome
+recording) is defined in `modules/planning.md` under **"Report planning
+findings to the MTA Hub"** — read it there when running planning; execute
+and verify stages never touch it. Never hand-write the analysis manifest
+YAML — the reporter owns the format.
