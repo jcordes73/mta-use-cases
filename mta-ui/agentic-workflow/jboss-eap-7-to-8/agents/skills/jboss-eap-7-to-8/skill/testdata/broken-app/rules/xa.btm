@@ -1,0 +1,7 @@
+RULE commit trace
+CLASS javax.transaction.TransactionManager
+METHOD commit
+AT ENTRY
+IF true
+DO traceStack("commit")
+ENDRULE

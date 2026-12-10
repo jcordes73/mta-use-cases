@@ -1,0 +1,4 @@
+<deployment xmlns="urn:jboss:messaging-deployment:1.0">
+  <hornetq-server>
+  </hornetq-server>
+</deployment>
