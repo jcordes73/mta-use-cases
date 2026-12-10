@@ -116,12 +116,10 @@ def main():
     derived_rules = set()
 
     def emit(rule, path_rel, line_no, snip, pat):
-        # Contract: one finding object per (mapping row, affected file) pair —
-        # multiple constructs in the same file merge into one finding with a
-        # representative codeSnip (SKILL.md / planning.md field rules).
-        key = (rule, path_rel)
-        if key in findings:
-            return
+        # Refine the rule BEFORE dedupe: one finding object per (mapping row,
+        # affected file) pair — the mapping row is the *refined* slug (e.g.
+        # jboss-jsf-spec-replace), not the base pattern rule, otherwise two
+        # spec artifacts in the same pom collapse into one finding.
         rule_use = rule
         if pat.get("_slug_map"):
             for artifact, slug in pat["_slug_map"].items():
@@ -130,6 +128,9 @@ def main():
                     break
         if rule_use != rule:
             derived_rules.add(rule_use)
+        key = (rule_use, path_rel)
+        if key in findings:
+            return
         snippet = snip.strip() if snip else None
         findings[key] = {
             "rule": rule_use,
