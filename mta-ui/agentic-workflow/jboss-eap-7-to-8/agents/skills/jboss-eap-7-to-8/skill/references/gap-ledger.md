@@ -38,6 +38,41 @@ Moved out of Open below; full provenance in each row, fixes pointered:
 
 ## Open — skill improvements not yet applied
 
+### Fresh v2.0.0 planning cycle — cohort comparison (2026-12-10)
+
+Full-rigor planning of a 10-app cohort on `7.4.x-skill-v2-test`, compared
+item-by-item against the campaign plans (details + plans on the test
+branch: `cohort-plan-comparison.md`, commit `54497ae`). Result: 100% of
+campaign items covered or dispositioned; fresh plans add compiler-release,
+`-ds.xml`-verify, and prose-gap rows. **First-pass judgment recall without
+campaign knowledge measured at ~93%** (10 misses / ~154 campaign items).
+Residual risks, by class — these are the skill's known blind spots, to be
+swept explicitly by the planner checklist until folded into maps:
+
+1. **String-literal / descriptor-value EE namespaces** (provably
+   unpatternable by static scans): `"javax.servlet.request.X509Certificate"`
+   in Java code; `<servlet-name>javax.ws.rs.core.Application</servlet-name>`
+   as a descriptor **value**. Proposal: `javax-string-literal-verify`
+   pattern-map row (verify category — false-positive-prone as a scan
+   pattern). Evidence: helloworld-mutual-ssl.
+2. **CLI-side config judgment**: ejb3 `cache`/`passivation-store` rename,
+   undertow response-header filters removed from EAP 8 defaults,
+   restore-script must restore the EAP 8 baseline shape (`applicationSSC`,
+   not a legacy `security-realm`). Evidence: ejb-multi-server,
+   helloworld-mutual-ssl.
+3. **Behavioral / transitive** (runtime or live dependency:tree only):
+   `@Stateful` + EXTENDED-PC load behavior; client-BOM transitive javax
+   spec leakage; `auto-create-jms-queues` defaults. Evidence: tasks-jsf,
+   helloworld-jms.
+4. **OQ/provisioning-dependent items** — never mechanical: domain-CLI
+   design, Spring strategy (`spring-javax-ee10-blocker` CS0-BLOCKED gate),
+   OpenShift S2I prose, provisioning-dependent prose deferral.
+
+Scanner bugs fixed by this cycle (folded, fixtures + tests PASS): slug
+refinement before dedupe (796 → 949 findings), `test-persistence.xml`
+glob, `ironjacamar-ds-xml-verify` pattern, quoted `subsystem="security"`
+CLI form.
+
 ### v2.0.0 scanner validation — full 7.4.x quickstarts tree (2026-12-10)
 
 Branch `7.4.x-skill-v2-test` (worktree of `7.4.x` @ `a1364c126` — the same

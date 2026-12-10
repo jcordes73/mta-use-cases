@@ -468,3 +468,22 @@ descriptor scans, behavioral rows, documentation scan). The scanner
 eliminates the proven blind-spot variance — it never forgets the
 conditional scans; you still own the judgment calls. Validate every
 finding's `rule` against `references/rule-slugs.md` before reporting.
+
+**Residual-risk sweep (mandatory after the scanner run)** — the measured
+first-pass judgment recall of a scan-only plan is ~93% (cohort evidence in
+`references/gap-ledger.md`, "Fresh v2.0.0 planning cycle"). The ~7% miss
+concentrates in four classes; sweep each explicitly:
+
+1. **EE namespace string literals** — `"javax.*"` constants in Java code
+   (e.g. request attribute names) and EE class names as descriptor
+   *values* (`<servlet-name>`, `expected-type`); grep for
+   `"javax\.` inside `src/main` and check descriptor values.
+2. **CLI-side config semantics** — for every `.cli` script: cache/
+   passivation-store renames, response-header filters, and whether a
+   restore script rewrites the config into the *EAP 8 baseline shape*.
+3. **Behavioral / transitive** — `@Stateful`/EXTENDED-PC usage, client-BOM
+   transitive javax spec leakage (live `dependency:tree`), deprecated
+   attribute defaults the app relies on.
+4. **OQ-gated items** — domain-CLI design, Spring stack, provisioning-
+   dependent edits: freeze as Open Questions with owners, never as
+   advisory notes.
