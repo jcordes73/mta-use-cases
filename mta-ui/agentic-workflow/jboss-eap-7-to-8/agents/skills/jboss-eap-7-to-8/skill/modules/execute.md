@@ -333,7 +333,7 @@ workspace-level `docs/review-index.md` — one row per migrated app, so a
 reviewer triaging N apps sees the aggregate without opening each report:
 
 ```
-| app | files | +/− | mechanical | semantic | unmapped hunks | review.md | deferred risks (verify stage) |
+| app | files | +/− | mechanical | semantic | unmapped hunks | review.md | deferred risks (verify stage) | readiness |
 ```
 
 Rules:
@@ -346,3 +346,7 @@ Rules:
   visible at a glance.
 - Apps without a `review.md` are listed as `pending` — an absent report
   is itself review-visible, never silent.
+- `readiness` mirrors the verify-stage verdict (verify.md §5: `ready` /
+  `ready pending OQ-n` / `not ready` / blank until verified) — the index
+  is the one-stop triage view: reviewers read unmapped hunks, the verify
+  stage reads deferred risks, the owner reads readiness.

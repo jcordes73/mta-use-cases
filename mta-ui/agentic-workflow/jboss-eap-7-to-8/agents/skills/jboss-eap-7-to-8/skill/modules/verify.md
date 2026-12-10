@@ -135,3 +135,42 @@ Report to the orchestrator: outcomes per queued item, failures with
 evidence, any newly discovered gaps. The orchestrator updates
 `references/gap-ledger.md` (verify-stage rows → resolved, new rows as
 earned) — the same write-conflict protocol as execute.
+
+## 5. Definition of done — the per-app readiness gate
+
+"Successful migration" is a **checkable state, not an impression**. An app
+is migration-ready only when every line below is individually true and
+recorded — partial readiness is recorded per line, never averaged into a
+green claim. The gate is evaluated at the end of verify and the verdict is
+written into the plan (`## Readiness gate`) and mirrored as a status
+column in `docs/review-index.md`.
+
+| # | criterion | evidence (already produced by the stages — the gate only checks) |
+|---|-----------|------------------------------------------------------------------|
+| 1 | **Boot clean** — the artifact deploys and the server log carries the success line (`WFLYSRV0027/0010`) with **zero** `ERROR`-level deployment lines; explicitly scanned-for classes: `WFLYEE0090/0091` (descriptor STRUCTURE rejects), `WFLYJCA*` (datasource binding — `WFLYJCA0091` deprecation is recorded, not fatal), `ClassNotFoundException` / `NoClassDefFoundError` (lazy-module and namespace breaks) | server log section, per app |
+| 2 | **Smoke test passes** — the plan's *Verification* section HTTP flow executed at the effective port (deviations recorded per §2) | curl/request transcript |
+| 3 | **Tests green or explicitly deferred** — Tier 1 (`mvn test`) run with real `Tests run:` counts (0-tests builds recorded as `no surefire tests`, never green); Tier 2 ITs run against the server, or their deferral carries a reason and an owner | execution log statuses |
+| 4 | **Review traceability closed** — `docs/review.md` hunk traceability shows **0 unmapped hunks**; every *Known gaps carried forward* entry reconciled against the execution log with nothing left over | review.md + §1 reconciliation |
+| 5 | **No silent runtime-pending residue** — every `applied, runtime verification pending` / `carried to verify stage` status in the execution log has a Verification-results row with an outcome | `## Verification results` table |
+| 6 | **OQs resolved or owned** — every execute-blocking Open Question has a recorded decision (provisioning, security-domain design, Spring strategy…) or a named owner with a date; an unresolved OQ caps the app at `ready pending OQ-n` | plan Open questions section |
+
+Verdicts (exactly one, recorded per app):
+
+- `ready` — all six true.
+- `ready pending OQ-n` — 1–5 true; one or more OQs owned and dated, none of
+  them re-opening items 1–5 for the recorded evidence.
+- `not ready` — any of 1–5 false. The failing criterion numbers and the
+  evidence gap are the entire report: no narrative.
+
+Rules:
+
+- The gate **consumes** stage artifacts; it never runs new validation. If a
+  criterion lacks evidence, that *is* the finding — go back to the stage
+  that owed it.
+- A `ready` verdict can be revoked by later change: the review index
+  re-derives statuses from artifacts, so any tree change after verification
+  (sibling migrations, parent-POM bumps) re-opens criterion 1–3 evidence
+  freshness — record the evidence's base commit.
+- Not-ready is a **normal outcome** — the campaign's most valuable verify
+  results were honest failures with evidence (the `WELD-001409` class was
+  found exactly this way). Never tune the gate to pass; tune the app.

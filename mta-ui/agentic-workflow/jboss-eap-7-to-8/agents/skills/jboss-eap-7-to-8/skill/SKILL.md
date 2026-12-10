@@ -84,6 +84,7 @@ Each stage is contractually bound to consume the previous stage's knowledge:
 | findings → plan | planning scan | plan change-sets | `docs/plan.md` |
 | plan → execute | planning | execute | Change-sets (authoritative), Open Questions (frozen), Notes, **Behavioral risks**, **Hygiene recommendations (non-blocking, owner-opt-in)**, **Verification** |
 | execute → verify | execute | verify | execution-log statuses (`runtime-only, carried to verify stage`, `applied, runtime verification pending`), `docs/review.md` Known gaps + Review focus |
+| verify → orchestrator | verify | orchestrator | `## Verification results` table + **readiness-gate verdict per app** (`ready` / `ready pending OQ-n` / `not ready`, verify.md §5) → gap-ledger updates + `docs/review-index.md` readiness column |
 | any stage → skill | phase agents | orchestrator | `references/gap-ledger.md` |
 | execute evidence → maps | execute runs | orchestrator | verified answers folded into `references/*-map.md` |
 | plan hygiene section → owner | planning | project owner | `references/modernization-practices.md` (non-blocking recommendations; each executed hygiene edit is its own listed change-set item) |
