@@ -82,10 +82,11 @@ Each stage is contractually bound to consume the previous stage's knowledge:
 | handoff | producer | consumer | carrier |
 |---------|----------|----------|---------|
 | findings → plan | planning scan | plan change-sets | `docs/plan.md` |
-| plan → execute | planning | execute | Change-sets (authoritative), Open Questions (frozen), Notes, **Behavioral risks**, **Verification** |
+| plan → execute | planning | execute | Change-sets (authoritative), Open Questions (frozen), Notes, **Behavioral risks**, **Hygiene recommendations (non-blocking, owner-opt-in)**, **Verification** |
 | execute → verify | execute | verify | execution-log statuses (`runtime-only, carried to verify stage`, `applied, runtime verification pending`), `docs/review.md` Known gaps + Review focus |
 | any stage → skill | phase agents | orchestrator | `references/gap-ledger.md` |
 | execute evidence → maps | execute runs | orchestrator | verified answers folded into `references/*-map.md` |
+| plan hygiene section → owner | planning | project owner | `references/modernization-practices.md` (non-blocking recommendations; each executed hygiene edit is its own listed change-set item) |
 
 A stage that cannot name what it consumed from the previous stage's
 artifacts is not done: e.g. an execute run whose execution log doesn't

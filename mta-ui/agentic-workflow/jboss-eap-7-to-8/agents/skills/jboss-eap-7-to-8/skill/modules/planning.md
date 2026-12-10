@@ -487,3 +487,11 @@ concentrates in four classes; sweep each explicitly:
 4. **OQ-gated items** — domain-CLI design, Spring stack, provisioning-
    dependent edits: freeze as Open Questions with owners, never as
    advisory notes.
+
+**Once-in-a-lifetime hygiene section:** close every plan with a
+`Hygiene recommendations — non-blocking` section drawn from
+`references/modernization-practices.md` — dead weight the cutover lets us
+delete, implicit-then-explicit fixes, config moving server-side, docs
+moving with the change, gate/naming cleanups. Rules: never a finding,
+never a blocker, always owner-opt-in, and each hygiene edit that lands in
+a change-set is its own listed plan item (no silent riders).
