@@ -45,6 +45,8 @@ canonical slug below — never once per map.
 | `taglibs-standard-spec-replace` | `org.apache.taglibs:taglibs-standard-spec` → `jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api` |
 | `taglibs-standard-impl-replace` | `org.apache.taglibs:taglibs-standard-impl` → `org.glassfish.web:jakarta.servlet.jsp.jstl` — **execute-verified: not BOM-managed, pin explicitly** (`3.0.0.redhat-00002` resolves) |
 | `javax-transitive-leakage` | `javax.*` EE artifact pulled transitively at compile, test, **or provided** scope (state the scope in the message; category `potential`; runtime-only leakage via a frozen parent/BOM may alternatively be an Open Question) |
+| `javax-ee-coordinate-replace` | Plain `javax.*` EE API dependency coordinates (`javax.servlet:javax.servlet-api`, `javax.enterprise:cdi-api`, …) → `jakarta.*` equivalents (dependency-map Jakarta EE Namespace section; umbrella slug — per-artifact slugs not required) |
+| `spring-javax-ee10-blocker` | Spring 5.x (javax-based) artifacts/config on a Jakarta EE 10 container — **runtime-proven boot failure** (`ClassNotFoundException: javax.persistence.EntityManagerFactory`); requires an owner strategy decision frozen as an execute-blocking Open Question, never an advisory note |
 | `eap-client-bom-replace` | EAP 7 client BOMs (`wildfly-jaxws-client-bom`, `wildfly-jms-client-bom`, …) → EAP 8 equivalent (verify coordinate per dependency-map row) |
 | `log4j1-removal` | `log4j:log4j` dependency and `log4j.properties`/`log4j.xml` config |
 | `compiler-release-update` | `maven.compiler.source`/`target` < 11 in the POM chain — Jakarta EE 10 requires a JDK 11 baseline (frozen-scope: coordinate with the parent-POM update; phase `build-system`) |
@@ -76,6 +78,11 @@ canonical slug below — never once per map.
 | `hornetq-to-artemis` | HornetQ descriptors/clients → Artemis |
 | `messaging-auto-create-defaults` | `auto-create-jms-queues`/`-topics` deprecated attributes (potential/testing) |
 | `embedded-activemq-galleon-layer` | embedded broker Galleon layer (potential/testing) |
+| `jboss-web-xml-namespace-update` | `jboss-web.xml` namespace/schema update — including the legacy **DOCTYPE** form (no schema URL to rewrite: remove DOCTYPE, add jakarta ns; see config-map row) |
+| `security-domain-design` | Legacy security domain → Elytron **design decisions** (realm type, role-mapper, property-file handling, CLI batch availability) — plans pre-carry these as execute-blocking Open Questions; never improvise a shape no row covers |
+| `iiop-openjdk-verify` | IIOP/JTS constructs (`corbaname:iiop` lookups, `urn:iiop` bindings, `iiop-openjdk` CLI attributes, port 3628) — compile side resolved, runtime/config verify-only. Wrinkle: EAP 8.1 default config lacks the `iiop-openjdk` extension — a CLI script can target a subsystem the server doesn't have by default |
+| `modcluster-config-path-update` | mod_cluster legacy constructs: `/mod-cluster-config=configuration` → `/proxy=default`, `proxy-list` → `proxies`, `connector` → `listener` (config-map + pattern-map rows) |
+| `ejb-remote-port-scheme-update` | EJB remote endpoint: `remote://host:4447` → `http-remoting://host:8080` (port + scheme; applies to properties, XML, and Java client code) |
 
 ### Code patterns / additional (pattern-map; phase per row)
 
@@ -93,7 +100,11 @@ canonical slug below — never once per map.
 | `ejb3-cache-passivation-store-rename` | EJB3 subsystem `cache`/`passivation-store` CLI attributes → EAP 8 naming (infinispan-backed) |
 | `undertow-response-headers-removed` | Undertow `response-header` filter values removed/not supported in EAP 8. **Decision rule:** values that are EAP 8 *defaults* (e.g. `Server`, `X-Powered-By` headers now suppressed) are **dropped from CLI/config with static evidence recorded**; custom values are re-verified against a running EAP 8 server in the verify stage before deciding drop vs replace |
 | `facelets-taglib-uri-update` | Facelets `xmlns` taglib URIs `http://java.sun.com/jsf/*` in `*.xhtml` views → `jakarta.faces.*` (Faces 4.0) |
+| `jstl-taglib-uri-update` | JSTL taglib URIs `http://java.sun.com/jsp/jstl/*` in `*.jsp`/`*.taglib.xml` → `jakarta.tags.*` (Jakarta JSTL 3.0; separate from the Facelets row — hits JSP apps) |
 | `resteasy-jackson-provider-removal` | RESTEasy 3.x `resteasy-jackson-provider` (Jackson 1.x) removed → `resteasy-jackson2-provider` or JSON-B |
+| `jackson-annotations-1to2` | Jackson 1.x annotation package `org.codehaus.jackson.*` → `com.fasterxml.jackson.annotation.*` (code side of the provider removal) |
+| `jaxb-impl-package-relocate` | JAXB implementation package `com.sun.xml.bind.*` → `org.glassfish.jaxb.runtime.*` (imports and Marshaller property constants) |
+| `jboss-logging-annotations-relocate` | JBoss Logging annotations `org.jboss.logging.{Cause,Field,FormatWith,LoggingClass}` → `org.jboss.logging.annotations.*` (+ `jboss-logging-annotations` dependency) |
 | `resteasy-jaxrs-replace` | `resteasy-jaxrs`/`resteasy-spring`/`resteasy-client` 3.x coordinates → RESTEasy 6 (`resteasy-core` family, verify BOM-managed) |
 | `openshift-s2i-image-redesign` | S2I/OpenShift image + template rows — EAP 8 ships redesigned EAP S2I images; legacy `eap-7x` image streams/templates need replacement |
 | `cxf-bus-strategy-default-change` | CXF bus strategy default change (behavioral, potential/testing) |

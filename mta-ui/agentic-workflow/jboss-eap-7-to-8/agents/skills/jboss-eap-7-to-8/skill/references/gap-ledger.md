@@ -11,29 +11,36 @@ with a pointer to where) or `verify-stage` (needs a running EAP 8 server /
 Hub, not a skill change) or `environment` (blocked on tooling, not a skill
 defect). Prune folded rows only at a major skill revision.
 
+## Folded — v2.0.0 skill revision (2026-12-10)
+
+Moved out of Open below; full provenance in each row, fixes pointered:
+
+| gap (earned by) | folded where |
+|-----|-----------|
+| Plan template's expected-green note contradicts CS coupling (5+ runs) | `planning.md` step 7 — notes must state coupling explicitly or be omitted |
+| `compiler-release-update` not assessed at planning (`numberguess`) | `planning.md` step 1 — mandatory effective-compiler-level check, inherited values count |
+| Provisioning items carry no pinned target edit (`numberguess`, `app-client`) | `planning.md` step 3 — verified target coordinates recorded in the plan |
+| `jboss-web.xml` DOCTYPE form has no row (`jaxws-ejb`) | `config-map.md` row + slug `jboss-web-xml-namespace-update` |
+| Client-BOM wording nudges toward an edit (`jaxws-pojo`, `ejb-multi-server`) | `planning.md` step 2 — findings pre-state the no-edit outcome |
+| Findings-file path hardcode in SKILL.md (campaign setup) | `modules/planning.md` hub section — parameterized `<findings-path>` |
+| JSP (non-Faces) taglib URIs unmapped (`kitchensink-jsp`, `spring-kitchensink-basic`) | `pattern-map.md` row + planning view-layer scan + slug `jstl-taglib-uri-update` |
+| Descriptor namespace rewrites have no explicit config-map rows (`helloworld-singleton`) | `config-map.md` generic family row + per-descriptor slug pointers |
+| EE 10 XSD provisioning guidance missing (`helloworld-singleton`, `wsat-simple`) | `modules/config.md` schema-validation tooling checklist |
+| Execution-log `N files` ambiguous in merged change-sets (`helloworld-singleton`) | `execute.md` step 6 template disambiguation |
+| `evaluated, deferred` evidence shape untemplated (`greeter`) | `execute.md` step 6 status template |
+| IIOP/JTS constructs unmapped (`jts`) | `pattern-map.md` verify row + slug `iiop-openjdk-verify` — runtime story remains **verify-stage** |
+| Stale-doc sweep disposition undefined (`helloworld-mdb`) | `execute.md` step 5 — doc rows amendable via the map-row path |
+| `@JMSDestinationDefinition` deprecation needs a map note (`helloworld-mdb`) | `config-map.md` verify row (slug `jms-destination-definition-verify`) |
+| `gate: n/a` header vocabulary (`helloworld-mdb`) | `execute.md` step 4 — `gate: n/a (smoke test — verify stage)` |
+| Gate FAIL for an unrelated unmapped break (`spring-resteasy`) | `execute.md` step 4 — gate outcomes per change-set, item statuses per item |
+| OQ-dependent riders mixed into mandatory change-sets (`spring-resteasy`) | `planning.md` step 7 — riders go in an advisory change-set at the end |
+| Legacy-security design decisions execute-blocking (`ejb-security-jaas`, `ejb-multi-server`) | `pattern-map.md` decision row + slug `security-domain-design` — per-app owner decisions still required |
+
 ## Open — skill improvements not yet applied
 
 | gap | earned by | proposal |
 |-----|-----------|----------|
-| Plan template's per-change-set "expected green" note systematically contradicts the plan's own CS1→CS2 coupling (seen in 5+ execute runs) | `websocket-hello`, `numberguess`, `bean-validation`, `helloworld-mutual-ssl`, `helloworld-rs`, `jta-crash-rec` | `planning.md` step 7 (change-sets): either drop expected-green notes or require the template to state the coupling explicitly ("CS1 gates green only together with CS2") |
-| `compiler-release-update` shared-parent item not assessed at planning in some plans (inherited `-source/-target 8` from frozen `jboss-parent:37` discovered only at execute) | `numberguess` | planning step 3: make the compiler-release check mandatory for every application plan, recording the observed effective source/target level |
-| Provisioning (`eap-maven-plugin`) items carry no pinned target edit — each later run must re-derive the plugin coordinate/layer set | `numberguess`, `app-client` | planning: when emitting a deferred provisioning item, record the verified target coordinates in the plan (verified-available evidence) so execute can apply without re-research |
-| `jboss-web.xml` in legacy DOCTYPE form has no namespace/schema row (only root-element/namespace rewrites are covered) | `jaxws-ejb` | `config-map.md` row for DOCTYPE-form `jboss-web.xml` → EAP 8 descriptor form |
-| Client-BOM findings wording ("verify … and replace") nudges toward an edit where the verified outcome is a no-op | `jaxws-pojo`, `ejb-multi-server` | planning: pre-state the managed-version expectation in client-BOM findings (dependency-map now carries the verified answers) |
-| Findings-file path hardcode in `SKILL.md` (`/tmp/eap-findings.json`) conflicts with per-app paths (`/tmp/opencode/eap-findings-<app>.json`) used by the whole campaign | campaign setup | SKILL.md: parameterize as `<findings-path>` set by the invoking tool |
-| **Spring-on-Jakarta-EE-10 support has zero map coverage** (probe confirmed, **runtime-proven**) | `spring-resteasy`, `spring-kitchensink-basic` | Candidate new coverage: (a) Spring 5.x javax-based artifacts on a Servlet 6.0 container — **runtime-proven broken**: `spring-orm` 5.2.4 fails context boot with `ClassNotFoundException: javax.persistence.EntityManagerFactory` against Hibernate 6/jakarta Persistence 3.1 (recorded in spring-kitchensink-basic plan Notes); the OQ-1 Spring decision is a hard blocker, not advisory. (b) Spring XML namespace URIs/XSDs (`spring-beans`/`spring-tx`/`spring-jdbc`/`spring-jee`) and JNDI lookup type strings (`expected-type="javax.persistence.EntityManagerFactory"`) in context XML — unmapped. (c) `DispatcherServlet`/`ContextLoaderListener` registration under Servlet 6.0 — unmapped. (d) Test-harness version pins invisible to maps. Same gap applies to all `spring-*` quickstarts |
-| **JSP (non-Faces) taglib URIs unmapped** — `facelets-taglib-uri-update` covers only `java.sun.com/jsf/*`; JSTL URIs (`java.sun.com/jsp/jstl/core`) in `*.jsp` have no row | `spring-kitchensink-basic` (index.jsp, OQ-frozen), `kitchensink-jsp` (registrationResult.jsp, OQ-frozen) | extend the view-layer scan + a pattern-map row for JSTL taglib URIs (Jakarta JSTL 3.0 URIs) |
-| Descriptor namespace rewrites (beans.xml, faces-config.xml, web.xml, persistence.xml) have no explicit `config-map` rows — applied from `config.md` prose + plan | `helloworld-singleton` | add explicit per-descriptor rows (or one generic row) to `config-map.md` |
-| Jakarta EE 10 schema-validation tooling: no guidance on provisioning the XSD set (`jakartaee_10.xsd`, handler-chains XSD, W3C catalog) | `helloworld-singleton`, `wsat-simple` | add a schema-validation checklist to `config.md` or `cleanup.md` |
-| Execution-log template: `N files` ambiguous in merged change-sets containing pre-applied shared-parent items | `helloworld-singleton` | illustrate the combination in the log template |
-| `evaluated, deferred` evidence shape has no template for verify-target items with an owning OQ | `greeter` | small template addition to execute.md statuses |
-| **IIOP/JTS config constructs unmapped** (compile side **resolved**: `@RemoteHome`/`EJBHome`/`EJBObject`/`corbaname:iiop` compile on `jakarta.ejb-api` 4.0 — remote-home view retained, execute-verified in `jts`) | `jts` (OQ-1 frozen; runtime verification carried) | Candidate rows: `corbaname:iiop` JNDI lookups + `urn:iiop` bindings (EAP 8 story unverified offline); `iiop-openjdk`/`transactions` CLI attributes — with the new wrinkle that the EAP 8.1 **default** `standalone.xml` lacks the `iiop-openjdk` extension entirely (a CLI script can target a subsystem the target server doesn't have by default — a pattern no row captures); `jboss-ejb3.xml` `impl-version` + `urn:iiop` combination; IIOP port 3628 |
-| IronJacamar legacy `-ds.xml` verify row has no *target* — **RESOLVED (verify campaign):** runtime acceptance PROVEN — EAP 8.1 binds legacy-namespace `-ds.xml` datasources (`WFLYJCA0001` on `hibernate`'s `HibernateQuickstartDS`, `kitchensink`'s `KitchensinkQuickstartDS`, `greeter`'s `GreeterQuickstartDS`, each with a `WFLYJCA0091` deprecation warning). Decision: keep as-is; move-to-server-config remains an optional hygiene improvement, not a break. (Earlier attribution of `cmt` here was wrong — it has no `-ds.xml`.) | `jts`, `batch-processing` (runtime halves verified by the three runtime-proven siblings) | CLOSED — row was the verify-stage disposition |
-| Stale-doc sweep observation with no plan item needs a defined disposition (`observed, doc item missing from plan`) | `helloworld-mdb` | tie into the documentation rules + the doc-backfill wave |
-| `@JMSDestinationDefinition` deprecated in JMS 3.1 — compiles, provisioning effect runtime-only | `helloworld-mdb` | verify-stage note in api-map/config-map |
-| `gate: n/a` header for potential items whose validation is a smoke test | `helloworld-mdb` | log-template vocabulary addition |
-| No convention for "item applied, gate FAIL for an unrelated unmapped break" | `spring-resteasy` | clarify: gate outcomes are per change-set, item statuses per item — add one line to execute.md step 4 |
-| Plan rule: keep OQ-dependent riders out of mandatory change-sets (mixing muddies dispositions) | `spring-resteasy` | planning.md change-set ordering rule |
+| **Spring-on-Jakarta-EE-10 full map coverage** (blocker gate + decision row folded in v2.0.0; the maps themselves remain empty) | `spring-resteasy`, `spring-kitchensink-basic` | Candidate new coverage: (a) Spring 5.x javax-based artifacts on a Servlet 6.0 container — **runtime-proven broken** (recorded in spring-kitchensink-basic plan Notes); the strategy decision is a hard blocker, now gated at planning. (b) Spring XML namespace URIs/XSDs (`spring-beans`/`spring-tx`/`spring-jdbc`/`spring-jee`) and JNDI lookup type strings — unmapped. (c) `DispatcherServlet`/`ContextLoaderListener` registration under Servlet 6.0 — unmapped. (d) Test-harness version pins invisible to maps. Same gap applies to all `spring-*` quickstarts |
 
 ## Open — app trees carrying known defects (verify-stage work, skill fix already applied)
 
@@ -108,6 +115,7 @@ defect). Prune folded rows only at a major skill revision.
 | Appclient Galleon layer | `additional.md` provisioning section |
 | EJB3 cache/passivation-store EAP 8 acceptance evidence | `config-map.md` row notes |
 | Undertow response-headers drop-vs-re-verify | `rule-slugs.md` decision rule |
+| IronJacamar legacy `-ds.xml` verify row had no target — runtime acceptance PROVEN on the verify campaign: EAP 8.1 binds legacy-namespace `-ds.xml` datasources (`WFLYJCA0001` + `WFLYJCA0091` deprecation on `hibernate`/`kitchensink`/`greeter`); decision keep-as-is, move-to-server-config is optional hygiene, not a break | `config-map.md` row disposition (verify campaign) |
 | Multi-module client-BOM version provenance | `dependency-map.md` EJB client-BOM row |
 | XTS rename hypothesis (`jbossxts-jakarta`) disproven | `dependency-map.md` + `rule-slugs.md` — verify-only, coordinate unchanged |
 | Faces→CDI swap needs `jakarta.enterprise.cdi-api` when app never declared CDI | `api-map.md` ManagedBean row caveat + `applied (supporting edit, see Notes)` status |
