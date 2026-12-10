@@ -1,3 +1,4 @@
+/subsystem="security":remove()
 /subsystem=security:remove()
 /subsystem=undertow/server=default-server/https-listener=https:write-attribute(name=security-realm,value=ApplicationRealm)
 /subsystem=modcluster/mod-cluster-config=configuration:write-attribute(name=proxy-list,value=host1:port1)

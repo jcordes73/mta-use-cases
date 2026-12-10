@@ -315,7 +315,7 @@
       "category": "mandatory",
       "effort": 1,
       "phase": "config",
-      "file_globs": ["persistence.xml"],
+      "file_globs": ["persistence.xml", "test-persistence.xml"],
       "pattern": "xmlns\\.jcp\\.org/xml/ns/persistence|java\\.sun\\.com/xml/ns/persistence"
     },
     {
@@ -448,7 +448,18 @@
       "effort": 3,
       "phase": "config",
       "file_globs": ["*.xml", "*.cli"],
-      "pattern": "(https-listener|http-invoker)[^>]*security-realm=|/subsystem=security"
+      "pattern": "(https-listener|http-invoker)[^>]*security-realm=|/subsystem=?\"?security\"?[:,]|/subsystem=security"
+    },
+    {
+      "rule": "ironjacamar-ds-xml-verify",
+      "name": "legacy-namespace IronJacamar -ds.xml descriptor",
+      "description": "Datasource deployment descriptors are not covered by other rows; confirm EAP 8 acceptance (runtime-proven: EAP 8.1 binds legacy-namespace -ds.xml with a WFLYJCA0091 deprecation warning).",
+      "message": "Legacy-namespace IronJacamar -ds.xml: verify EAP 8 acceptance — runtime-proven accepted (WFLYJCA0001 binds + WFLYJCA0091 deprecation warning); keep as-is or move to server config (hygiene). Offline evidence: check the server home's org/jboss/ironjacamar modules.",
+      "category": "potential",
+      "effort": 2,
+      "phase": "config",
+      "file_globs": ["*-ds.xml"],
+      "pattern": "ironjacamar|<datasources"
     },
     {
       "rule": "modcluster-config-path-update",
