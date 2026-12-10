@@ -10,6 +10,12 @@ scans forgotten, view-layer scans missed); it does NOT replace the model:
 behavioral rows, transitive dependency analysis, and judgment calls stay
 with the planner, who reviews and extends the scanner's output.
 
+Known limitation: patterns match commented-out constructs (XML <!-- -->
+blocks, Java comments) — dead code produces findings. Measured on the full
+7.4.x quickstarts tree: 1 of 751 findings (helloworld-jms dead config
+block, which upstream 8.1.x deleted anyway). Planner review filters these;
+do not auto-apply findings without the review step.
+
 Usage:
   python3 eap-scan.py --root <repo> [--out findings.json]
                       [--patterns scan-patterns.json]
@@ -159,14 +165,25 @@ def main():
                     emit(pat["rule"], rel, 1, lines[0] if lines else None, pat)
                 continue
             if pat.get("project_level"):
-                anchor = nearest_pom
+                # Anchor at the nearest pom.xml walking up from the matched
+                # file (the module build file convention — SKILL.md findings
+                # field rules). No break: every module whose pom matches gets
+                # its own finding; emit() dedupes per (rule, anchor-pom).
+                anchor = None
+                d = f.parent
+                while True:
+                    if (d / "pom.xml").is_file():
+                        anchor = d / "pom.xml"
+                        break
+                    if d == root:
+                        break
+                    d = d.parent
                 if anchor is None:
                     continue
                 anchor_rel = anchor.relative_to(root).as_posix()
                 for i, line in enumerate(lines, 1):
                     if pat["_re"].search(line):
                         emit(pat["rule"], anchor_rel, 1, None, pat)  # no codeSnip, anchor pom.xml:1
-                        break
                 continue
             for i, line in enumerate(lines, 1):
                 m = pat["_re"].search(line)

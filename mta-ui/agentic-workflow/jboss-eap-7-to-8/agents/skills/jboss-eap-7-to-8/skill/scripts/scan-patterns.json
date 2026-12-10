@@ -399,7 +399,7 @@
       "rule": "jboss-web-xml-namespace-update",
       "name": "jboss-web.xml legacy DOCTYPE or namespace",
       "description": "jboss-web.xml must migrate to the Jakarta-namespaced schema form; DOCTYPE-form files have no schema URL to rewrite.",
-      "message": "jboss-web.xml in legacy form (DOCTYPE and/or javax-era namespace): remove the DOCTYPE, use xmlns=\"https://jakarta.ee/xml/ns/jakartaee\" with a version attribute.",
+      "message": "jboss-web.xml in legacy form (DOCTYPE and/or javax-era namespace): the javax-era namespace rewrite is mandatory; a DOCTYPE-only file (no javax namespace) is hygiene (EAP 8.1 accepts DOCTYPE at runtime and upstream 8.1.x keeps it) — never block a run on DOCTYPE removal.",
       "category": "mandatory",
       "effort": 2,
       "phase": "config",

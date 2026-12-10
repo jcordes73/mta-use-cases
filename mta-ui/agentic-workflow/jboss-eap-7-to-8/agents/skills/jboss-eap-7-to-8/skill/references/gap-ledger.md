@@ -38,6 +38,46 @@ Moved out of Open below; full provenance in each row, fixes pointered:
 
 ## Open — skill improvements not yet applied
 
+### v2.0.0 scanner validation — full 7.4.x quickstarts tree (2026-12-10)
+
+Branch `7.4.x-skill-v2-test` (worktree of `7.4.x` @ `a1364c126` — the same
+base `plan-skill` branched from). Scanner ran over the whole tree: **751
+findings, 79 apps, 32 rules, all registry-clean.**
+
+| result | number |
+|--------|--------|
+| findings on files plan-skill changed | **586 (83%)** |
+| applied by file deletion (log4j.properties, jboss-ejb-client.properties) | 4 |
+| verified no-edit (client-BOM verify rows) | 8 |
+| kept — runtime-refuted facelets row (upstream migrated; hygiene) | 27 |
+| OQ-frozen pre-v2.0.0 JSTL hits — **now scanner-covered** (kitchensink-jsp, spring-\*) | 5 |
+| OQ-frozen security-domain-design CLI items (matches ledger's "4 blocked") | 4 |
+| commented-out dead block (upstream deleted it) | 1 |
+| **real gaps plan-skill missed** — 68 prose (`documentation-version-refs-update`, mostly README.html) + 7 DOCTYPE-only `jboss-web.xml` | **75** |
+
+- Three-way check (7.4.x / plan-skill / upstream 8.1.x): upstream **deleted**
+  the helloworld-jms dead `remote://` block (scanner found it, plan-skill
+  kept it); upstream **migrated** facelets URIs in cmt/batch-processing
+  (plan-skill kept, runtime-refuted decision stands, hygiene option
+  confirmed); upstream **kept** the DOCTYPE in servlet-security's
+  `jboss-web.xml` — `jboss-web-xml-namespace-update` amended: DOCTYPE-only
+  = `potential` (hygiene), javax-namespace = `mandatory`.
+- Plan-document comparison (79 committed `docs/plan.md`): file-basename
+  agreement 61% (scanner files in plans) / 58% (plan files scanner sees).
+  Residual = shared-parent rows (compared globally), three plan-format
+  generations (slug columns only in later waves), verify/behavioral/
+  provisioning items the scanner deliberately does not express
+  (`ironjacamar-ds-xml-verify` 22, `eap-maven-plugin-provisioning` 18,
+  `javax-transitive-leakage` 17, `cdi-bean-discovery-default` 14,
+  `stateful-ejb-behavioral-change` 12), and the 75 real gaps above.
+- Per-app scanner findings fire on **every** one of the 79 planned apps
+  (zero-finding apps: none) — consistent with the campaign's finding that
+  every quickstart carried migration items.
+- **Spring blocker**: 4 apps flagged per-app after the anchor fix
+  (spring-greeter, spring-kitchensink-basic, spring-kitchensink-springmvctest,
+  spring-resteasy); upstream dropped all `spring-*` — corroborates the
+  hard-blocker gate.
+
 | gap | earned by | proposal |
 |-----|-----------|----------|
 | **Spring-on-Jakarta-EE-10 full map coverage** (blocker gate + decision row folded in v2.0.0; the maps themselves remain empty) | `spring-resteasy`, `spring-kitchensink-basic` | Candidate new coverage: (a) Spring 5.x javax-based artifacts on a Servlet 6.0 container — **runtime-proven broken** (recorded in spring-kitchensink-basic plan Notes); the strategy decision is a hard blocker, now gated at planning. (b) Spring XML namespace URIs/XSDs (`spring-beans`/`spring-tx`/`spring-jdbc`/`spring-jee`) and JNDI lookup type strings — unmapped. (c) `DispatcherServlet`/`ContextLoaderListener` registration under Servlet 6.0 — unmapped. (d) Test-harness version pins invisible to maps. Same gap applies to all `spring-*` quickstarts |
