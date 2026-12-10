@@ -325,3 +325,24 @@ Rules for the report:
   this run's hunks (record the base commit hash in the report header).
 - A finding with no diff hunk (verified-no-edit, deferred, blocked) belongs
   in "Deliberately NOT changed" — the omission is the reviewable decision.
+
+## 8. Workspace review index (multi-app runs)
+
+After every per-app `docs/review.md`, the orchestrator updates a
+workspace-level `docs/review-index.md` — one row per migrated app, so a
+reviewer triaging N apps sees the aggregate without opening each report:
+
+```
+| app | files | +/− | mechanical | semantic | unmapped hunks | review.md | deferred risks (verify stage) |
+```
+
+Rules:
+- **Derived, never hand-curated**: regenerate from the per-app reports
+  (or execution logs); a row that disagrees with its `review.md` is a bug.
+- `unmapped hunks` must be 0 everywhere — any non-zero value blocks the
+  review sign-off for that app.
+- `deferred risks` carries the count + one-line summary from Known gaps,
+  so risk clusters (e.g. all apps awaiting server provisioning) are
+  visible at a glance.
+- Apps without a `review.md` are listed as `pending` — an absent report
+  is itself review-visible, never silent.
