@@ -2,6 +2,9 @@
 
 Update Maven BOMs and dependencies before touching application code.
 
+**If the repository contains no POMs** (configuration-only project), record this phase
+as N/A in `docs/plan.md` and proceed to the Code phase — do not create build files.
+
 ## Scope constraint: the POM is frozen outside migration items
 
 Only dependencies that a migration item in this module or in
@@ -25,6 +28,14 @@ is frozen:
   change it silently: record the conflict in `docs/plan.md` under Notes
   and stop that change.
 
+**Freeze semantics:** the freeze applies to *coordinates and declared
+metadata* (GAV, scope, exclusions), not to *resolved versions*. When a
+migration item swaps the BOM, BOM-managed dependencies keep their
+coordinates but legitimately re-version to what the new BOM manages (e.g.
+Arquillian 1.6 → 1.7) — that is the item's effect, not a freeze violation.
+Do not pin versions to "preserve" old resolved versions; record material
+re-versions under the plan's Notes instead.
+
 Rationale: the Hub tracks exact dependency coordinates (and the RHDA
 workflow scans them for CVEs) — gratuitous POM changes corrupt the
 dependency map and inflate the diff reviewers must audit.
@@ -35,6 +46,14 @@ dependency map and inflate the diff reviewers must audit.
 2. Open the project's `pom.xml` (and any parent/module POMs)
 
 ### Maven BOM updates
+
+> **Verify-target rows (client BOMs):** rows marked `verify` in
+> `references/dependency-map.md` may resolve to **no edit at all** — execute
+> verification showed all three EAP client BOMs (`wildfly-jaxws-client-bom`,
+> `wildfly-jms-client-bom`, `wildfly-ejb-client-bom`) keep their coordinates
+> in EAP 8, with versions managed by the renamed `jboss-eap-ee` BOM. Verify
+> before editing (see `modules/execute.md` step 2) and record
+> `verified, no edit required` rather than forcing a change.
 - Replace `org.jboss.bom:jboss-eap-jakartaee8` with `org.jboss.bom:jboss-eap-ee`
 - Replace `org.jboss.bom:jboss-eap-jakartaee8-with-tools` with `org.jboss.bom:jboss-eap-ee-with-tools`
 - If using EAP 6 BOMs (`org.jboss.bom.eap:jboss-javaee-6.0-with-tools`, `jboss-javaee-6.0-with-hibernate`), replace with `org.jboss.bom:jboss-eap-ee-with-tools`

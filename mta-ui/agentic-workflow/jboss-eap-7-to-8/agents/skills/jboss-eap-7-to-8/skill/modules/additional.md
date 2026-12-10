@@ -23,6 +23,7 @@ Handle server provisioning, monitoring, cloud deployment, and infrastructure cha
 - Produces trimmed servers with only required layers — reduces image size and attack surface
 - Supports execution of JBoss CLI scripts for server customization
 - New Galleon layer `ee-core-profile-server` for Jakarta EE 10 Core Profile
+- Application-client deployments: the `org.jboss.eap:wildfly-appclient` Galleon pack provides the ACC container in EAP 8.x (verified available at 8.1.x); apps shipping `application-client.xml` need this layer at provisioning time — a provisioning-decision item, normally `evaluated, deferred` until the workspace's server-ownership Open Question resolves
 
 ### OpenShift/Cloud deployment
 - OpenShift S2I images no longer contain pre-installed EAP binaries
@@ -86,6 +87,37 @@ Handle server provisioning, monitoring, cloud deployment, and infrastructure cha
 - EAP 8 loads modules lazily for smaller footprint
 - Applications with implicit module dependencies may encounter `ClassNotFoundException`
 - Declare explicit module dependencies in `jboss-deployment-structure.xml` if needed
+
+### Documentation updates
+
+READMEs, `README.html`, `docs/`, and other shipped prose go stale the moment
+the code migrates. Documentation recommendations are **plan items, not
+afterthoughts** — but only statements that the migration made *factually
+false* are findings; rewrites or improvements of otherwise-true prose are
+out of scope (frozen scope applies to docs too).
+
+Apply (effort 1–2 each, phase `additional`, file kind: prose):
+
+- EAP version references: "JBoss EAP 7(.x)" → "JBoss EAP 8" where the
+  statement describes *this* project's target (canonical slug
+  `documentation-version-refs-update`)
+- Server home paths: `EAP7_HOME` → `EAP8_HOME` (and `${JBOSS_HOME}` prose)
+- Java baseline statements: "Java 8 or later" → JDK 11 minimum, JDK 17
+  recommended (matches the JDK upgrade section above)
+- Build commands that reference renamed coordinates, BOMs, or removed
+  profiles
+- Download/installation links pointing at EAP 7.4 artifacts
+
+**Provisioning-dependent content** (OpenShift/S2I instructions, Dockerfiles
+describing image contents, provisioning steps): do **not** rewrite — these
+depend on the workspace's server/provisioning-ownership Open Questions.
+Record the stale statement as an Open Question or mark the item
+`evaluated, deferred (OQ-n)` with the stale text quoted.
+
+**Gate:** documentation has no compile gate. The documentation gate is a
+consistency check: no *factual* statement in the changed docs contradicts
+the migrated code (grep the changed files for the patterns above — zero
+stale hits is the pass condition).
 
 2. Run the build gate
 

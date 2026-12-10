@@ -28,7 +28,7 @@ JBoss EAP 8.0 upgrades from Jakarta EE 8 to Jakarta EE 10, making the `javax.*` 
 
 ## Phases
 
-Execute in order. After each phase, run the project build and stop if it fails.
+Execute in order. After each phase, run the validation gate (see "Validation gate" below) and stop if it fails.
 
 1. **Build system** — Update Maven BOMs (`jboss-eap-jakartaee8` → `jboss-eap-ee`), replace 25+ JBoss spec artifact coordinates with Jakarta equivalents, replace `javax.*` dependency coordinates, remove Log4j v1/PicketBox/PicketLink/RESTEasy legacy providers, upgrade Hibernate/Jackson, add HornetQ→Artemis dependencies. Module: `modules/build-system.md`, Reference: `references/dependency-map.md`
 
@@ -44,7 +44,50 @@ Execute in order. After each phase, run the project build and stop if it fails.
 
 ## How to use
 
-Load each phase's module when starting that phase. Each module references mapping tables in `references/` — apply every row in the relevant table to the codebase. Use the before/after examples as guides for each transformation.
+Start with the **planning phase** (`modules/planning.md`) — it produces `docs/plan.md`
+and reports findings to the MTA Hub before any code changes. Planning is read-only.
+
+Then run the **execute phase** (`modules/execute.md`) — it applies the plan's
+change-sets in order, self-reviews the diff, and runs the validation gate per
+change-set, recording everything in an execution log and a reviewer-facing
+code-review report (`docs/review.md`) appended alongside `docs/plan.md`.
+
+Finally, run the **verify stage** (`modules/verify.md`) when a provisioned
+EAP 8 server is available — it consumes the execution artifacts and closes
+the runtime-validation items they carry forward. (Hub reporting stays at
+plan stage only; see below.)
+
+## Knowledge flow between stages
+
+Each stage is contractually bound to consume the previous stage's knowledge:
+
+| handoff | producer | consumer | carrier |
+|---------|----------|----------|---------|
+| findings → plan | planning scan | plan change-sets | `docs/plan.md` |
+| plan → execute | planning | execute | Change-sets (authoritative), Open Questions (frozen), Notes, **Behavioral risks**, **Verification** |
+| execute → verify | execute | verify | execution-log statuses (`runtime-only, carried to verify stage`, `applied, runtime verification pending`), `docs/review.md` Known gaps + Review focus |
+| any stage → skill | phase agents | orchestrator | `references/gap-ledger.md` |
+| execute evidence → maps | execute runs | orchestrator | verified answers folded into `references/*-map.md` |
+
+A stage that cannot name what it consumed from the previous stage's
+artifacts is not done: e.g. an execute run whose execution log doesn't
+account for every item of the plan's Verification section, or a verify run
+that doesn't reconcile every `carried to verify stage` status.
+
+## Gap ledger
+
+Gaps discovered during any run — constructs no map row covers, rules that
+proved ambiguous, plan-quality patterns that recur — are **first-class
+skill input**. Phase agents report them in their run replies; the
+orchestrator triages them into `references/gap-ledger.md` (`open` →
+`folded` when the fix lands, or `verify-stage`/`environment` when the
+blocker isn't a skill defect). The ledger is the backlog for skill
+improvements and the handoff to the verify stage; do not let gap
+knowledge live only in per-run logs.
+
+While executing a phase, load that phase's module. Each module references
+mapping tables in `references/` — apply every row in the relevant table to the
+codebase. Use the before/after examples as guides for each transformation.
 
 ## Change discipline (applies to every phase)
 
@@ -52,17 +95,31 @@ Make the **minimal diff each migration item requires** — nothing more:
 
 - Touch only files and constructs a migration item (phase module or mapping row) names. Existing working code, configuration, and — especially — **third-party dependencies in `pom.xml` are frozen** unless an item explicitly names them (details in `modules/build-system.md`).
 - No opportunistic improvements: no version bumps, refactors, reformatting, comment removals, or dependency upgrades "while you're in the file".
-- If a fix seems to require a change no migration item covers, record it in `docs/plan.md` under Notes instead of applying it.
+- If a fix seems to require a change no migration item covers, record it in `docs/plan.md` of the current project under Notes instead of applying it.
 
-## Build gate
+## Validation gate
 
-After completing each phase:
-1. Detect the project's build tool (check metadata `build_tool` field above, or detect from project files: `pom.xml` → `mvn compile`, `build.gradle` → `gradle build`)
-2. Run the build
-3. If it fails, fix the issue before proceeding
-4. If you cannot fix it, stop and report to the user
+After completing each phase, run the gate appropriate to the project type
+(defined in `modules/planning.md`):
+
+- **Application or mixed repo** (has `pom.xml` or `build.gradle`):
+  1. Detect the build tool (check metadata `build_tool` field above, or detect from project files: `pom.xml` → `mvn compile`, `build.gradle` → `gradle build`)
+  2. Run the build
+  3. If it fails, fix the issue before proceeding
+  4. If you cannot fix it, stop and report to the user
+- **Configuration-only repo** (no build tool):
+  1. Validate every modified XML file (`xmllint --noout`, or schema-aware validation where a schema exists)
+  2. Batch-validate rewritten CLI scripts (`jboss-cli.sh --file=<script>` against a migrated EAP 8 server, or a dry-run)
+  3. If validation fails, fix the issue before proceeding; if you cannot fix it, stop and report to the user
+
+Each phase module's "Build gate" section lists phase-specific checks — run those after the gate above.
 
 ## Report planning findings to the MTA Hub (plan stage only)
+
+The full planning procedure this section belongs to — project inventory,
+map-coverage scan, unmapped-artifact review, transitive dependency analysis,
+behavioral risk review, verification strategy, change-set ordering, and the
+`docs/plan.md` template — is defined in `modules/planning.md`.
 
 This step belongs to **planning only** — run it once `docs/plan.md` has
 been written, never during the execute or verify stages.
@@ -72,10 +129,15 @@ items (phase modules and reference mapping rows) apply to the application's
 code. Every applicable item is a **finding**: the exact change needed, in
 the exact file, with its phase. Report them to the MTA Hub so they appear
 as first-class issues in the application's Issues view — alongside the
-static-analysis findings the plan was grounded in.
+static-analysis findings the plan was grounded in. Findings are one
+object per (**mapping row, affected file**) pair: multiple constructs in the
+same file covered by the same row merge into a single finding with a
+representative `codeSnip`, and rows duplicated across maps (the same change
+described in dependency-map and pattern-map) report **once** under the
+canonical slug from `references/rule-slugs.md`.
 
 1. Collect the findings into a JSON file at `/tmp/eap-findings.json` — a
-   list of objects, one per (migration item, affected file) pair:
+   list of objects, one per (mapping row, affected file) pair:
    ```json
    [
      {
@@ -93,21 +155,31 @@ static-analysis findings the plan was grounded in.
    ]
    ```
    Field rules:
-   - `rule` (mandatory) — short slug for the migration item, e.g.
-     `javax-to-jakarta-namespace`, `picketbox-to-elytron`,
-     `log4j1-removal`, `hibernate-orm-6`. Derive it from the phase module
-     or mapping row; keep it stable and lowercase.
+   - `rule` (mandatory) — MUST come from the canonical registry in
+     `references/rule-slugs.md` (e.g. `javax-to-jakarta-namespace`,
+     `jboss-eap-bom-rename`, `log4j1-removal`). Never invent a variant of
+     an existing slug — the Hub groups incidents by `rule`. If a map row
+     has no registry entry, derive one per the registry's scheme and add
+     it there in the same run.
    - `file` (mandatory) — the affected file, relative to the repository
      root. If `/tmp/konveyor/hub-report/app-path` exists, prefix every
      path with it (`<app-path>/<relative path>`) — the Hub record is
      authoritative for the application's location in the checkout.
-   - `line` — the 1-based line number of the first affected line in the
-     file. Include it whenever you know it.
+   - `line` — the 1-based line of the **primary affected construct** (the
+     deepest affected line, e.g. the `<artifactId>`, not the enclosing
+     `<dependency>`). Include it whenever you know it.
    - `codeSnip` — a verbatim excerpt (a few lines) of the offending
      source code or configuration **as it exists today**, copied exactly
      from the file. This is what the Issues view shows under the
      finding, mirroring the static analyzer's code snippets — do not
-     paraphrase, summarize, or include the fixed version.
+     paraphrase, summarize, or include the fixed version. It may include
+     minimal enclosing context (e.g. the opening `<dependency>` tag)
+     starting **at most 3 lines above** the `line` anchor.
+   - For rows with **no static footprint** (project-level behavioral rows
+     such as lazy module loading or CDI discovery defaults that apply to
+     synthesized archives), anchor `file` at the module build file
+     (`pom.xml`) with `line: 1` and **omit** `codeSnip`; state the
+     project-level scope explicitly in `message`.
    - `message` — the file-specific reason and required change, in the
      static-analysis message style: state **why** EAP 8 forces the
      change (grounded in the phase module or mapping row) and **what**
@@ -118,7 +190,8 @@ static-analysis findings the plan was grounded in.
      `potential` for advisory ones.
    - `phase` — the skill phase the item belongs to (`build-system`,
      `code`, `config`, `testing`, `additional`, `cleanup`).
-   - `name`, `effort` — fill from the plan; do not invent values you
+   - `name`, `effort` — fill from the plan; use the 1–5 effort rubric in
+     `modules/planning.md` (step 8); do not invent values you
      did not determine while planning.
 2. ALWAYS run the deterministic reporter once the findings file exists —
    do **not** decide yourself whether Hub reporting applies (the token
@@ -137,7 +210,10 @@ static-analysis findings the plan was grounded in.
    and the handoff, verbatim from the script's output:
    - `reported to the MTA Hub as analysis <id>` (when it printed the JSON
      with an `analysis_id`), or
-   - `hub reporting skipped: <the script's line>` (no token / no findings).
+   - `hub reporting skipped: <the script's line>` (no token / no findings), or
+   - `hub reporting skipped: reporter script not found at /usr/local/bin/eap-hub-report.py`
+     (script absent — the run is not provisioned for Hub reporting; keep the
+     findings file and carry the findings in `docs/plan.md`).
 4. If the POST fails, report the error in the plan and continue — the
    git-committed plan still carries the findings.
 

@@ -2,6 +2,9 @@
 
 Migrate all `javax.*` EE imports to `jakarta.*` and replace removed APIs.
 
+**If the repository contains no application sources** (configuration-only project),
+record this phase as N/A in `docs/plan.md` and proceed to the Config phase.
+
 ## Steps
 
 ### Part 1: API replacements
@@ -30,6 +33,9 @@ Apply these in bulk — every `javax.*` EE import must become `jakarta.*`:
 - `javax.mail.*` → `jakarta.mail.*`
 - `javax.transaction.*` → `jakarta.transaction.*` (NOT `javax.transaction.xa` — Java SE)
 - `javax.security.enterprise.*` → `jakarta.security.enterprise.*`
+- `javax.batch.*` → `jakarta.batch.*`
+- `javax.jws.*` → `jakarta.jws.*`
+- `javax.xml.ws.*` → `jakarta.xml.ws.*` (NOT `javax.xml.namespace` — Java SE)
 
 **IMPORTANT:** Do NOT change Java SE `javax.*` packages: `javax.xml.datatype`, `javax.xml.parsers`, `javax.xml.transform`, `javax.crypto`, `javax.net`, `javax.sql` (the JDBC base), `javax.naming`, `javax.security.auth`, `javax.annotation.processing`, `javax.transaction.xa`.
 

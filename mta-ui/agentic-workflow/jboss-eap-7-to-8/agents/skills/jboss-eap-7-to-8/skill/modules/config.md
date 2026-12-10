@@ -2,6 +2,12 @@
 
 Update server configuration, deployment descriptors, and application config files.
 
+**Frozen outside migration items:** only constructs named by `references/config-map.md`
+or this module may change. Do not reformat, reorder, or "clean up" server
+configuration, CLI scripts, or descriptors — reviewers audit diffs against the
+migration map. This is the config-repo analogue of the POM freeze rule in
+`modules/build-system.md`.
+
 ## Steps
 
 1. Read `references/config-map.md`
@@ -76,7 +82,11 @@ Update namespaces in all EE deployment descriptors:
 
 ## Build gate
 
-Run `mvn compile`. Configuration errors surface as deployment failures — also start the application in EAP 8 to verify:
+Application and mixed repos: run `mvn compile`. Configuration-only repos: validate all
+modified XML (`xmllint --noout`) and batch-validate rewritten CLI scripts against a
+migrated EAP 8 server (see SKILL.md "Validation gate").
+
+Configuration errors surface as deployment failures — also start the application in EAP 8 to verify:
 - Security realm configuration (Elytron)
 - CDI bean discovery
 - Datasource connectivity (`/subsystem=datasources/data-source=<name>:test-connection-in-pool`)
