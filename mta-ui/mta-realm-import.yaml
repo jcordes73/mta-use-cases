@@ -25,6 +25,22 @@ spec:
           - type: password
             value: admin
             temporary: false
+      # Gitea SSO admin: same credentials as the Gitea form-based login
+      # (gitea/values.yaml gitea.admin — the PoC keeps them in sync). The
+      # email matches the existing Gitea-local gitea-admin account, so the
+      # first SSO login offers Gitea's account-linking page and the Keycloak
+      # identity takes over the real Gitea admin account (auto-created SSO
+      # accounts are ordinary users). Note Gitea hides the password form
+      # (values-keycloak.yaml ENABLE_PASSWORD_SIGNIN_FORM: false) — the
+      # gitea-admin Keycloak login is the web-UI path to that account.
+      - username: gitea-admin
+        email: gitea@example.com
+        emailVerified: true
+        enabled: true
+        credentials:
+          - type: password
+            value: giteaftw!
+            temporary: false
     # The +role.admin client scope: the Hub expands +role.<name> references
     # from the IdP access token's scope claim into the named hub role's
     # permission scopes (see the mta-ui client's defaultClientScopes below).

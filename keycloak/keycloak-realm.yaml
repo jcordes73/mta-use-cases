@@ -71,3 +71,12 @@ spec:
         credentials:
           - type: password
             value: "${KEYCLOAK_ADMIN_PASSWORD}"
+      # Gitea SSO admin — see mta-ui/mta-realm-import.yaml (keep the two
+      # realm manifests in sync); credentials mirror gitea/values.yaml.
+      - username: gitea-admin
+        enabled: true
+        email: gitea@example.com
+        emailVerified: true
+        credentials:
+          - type: password
+            value: "giteaftw!"
