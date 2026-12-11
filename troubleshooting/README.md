@@ -707,3 +707,59 @@ reactor against a cold local repository):
   timeouts of 10m per command and 30m total. For big reactors, raise them on
   the run's `spec.env`:
   `HARNESS_VERIFY_TIMEOUT_SECONDS` / `HARNESS_VERIFY_TOTAL_TIMEOUT_SECONDS`.
+
+## Gitea: Keycloak SSO account linking renders an empty page (SSO-only mode)
+
+**Symptom**: after signing in via the Keycloak button with an email that
+matches an existing Gitea-local account, Gitea shows the
+*"Sign In to Authorize Linked Account"* page with **no form fields** —
+nothing to fill in, no button. The linking cannot be completed.
+
+**Cause**: Gitea 1.27 template interaction. The account-linking page
+(`templates/user/auth/link_account.tmpl`) reuses
+`templates/user/auth/signin_inner.tmpl`, whose sign-in form is entirely
+wrapped in `{{if .EnablePasswordSignInForm}}`. With the repo's SSO-only
+sign-in (`gitea/values-keycloak.yaml`: `service.ENABLE_PASSWORD_SIGNIN_FORM:
+false`) the linking page renders the tab menu but zero inputs — the setting
+meant to hide the login form also removes the inputs the linking flow needs.
+
+**Fix**: temporarily re-enable the password form, complete the linking, then
+restore. The stack is `values.yaml + values-keycloak.yaml` (add
+`values-proxy.yaml` in disconnected environments) with the chart pinned:
+
+```bash
+export OPENSHIFT_APPS_DOMAIN=$(oc get ingresses.config.openshift.io cluster -o jsonpath='{.spec.domain}')
+export KEYCLOAK_GITEA_CLIENT_SECRET=$(oc -n openshift-mta get secret mta-keycloak-rhbk -o jsonpath='{.data.password}' >/dev/null; \
+  # the gitea client secret as imported by the realm import (mta-ui/mta-realm-import.yaml)
+  echo gitea-client-secret)
+
+# 1. override with the form enabled
+printf 'gitea:\n  config:\n    service:\n      ENABLE_PASSWORD_SIGNIN_FORM: true\n' > /tmp/values-link-tmp.yaml
+helm upgrade -n gitea gitea gitea-charts/gitea --version 12.7.0 \
+  -f <(envsubst < gitea/values.yaml) \
+  -f <(envsubst < gitea/values-keycloak.yaml) \
+  -f /tmp/values-link-tmp.yaml
+oc -n gitea rollout restart deploy/gitea && oc -n gitea rollout status deploy/gitea --timeout=300s
+
+# 2. in the browser: Keycloak button -> realm credentials -> the linking page
+#    now shows the form -> enter the LOCAL account's username/password
+#    (e.g. gitea-admin/giteaftw!). Linking is stored; one-time per identity.
+
+# 3. restore SSO-only sign-in
+helm upgrade -n gitea gitea gitea-charts/gitea --version 12.7.0 \
+  -f <(envsubst < gitea/values.yaml) \
+  -f <(envsubst < gitea/values-keycloak.yaml)
+oc -n gitea rollout restart deploy/gitea && oc -n gitea rollout status deploy/gitea --timeout=300s
+```
+
+Verify the toggle took effect before pointing the user at the page:
+
+```bash
+pod=$(oc -n gitea get pod -l app.kubernetes.io/name=gitea -o jsonpath='{.items[0].metadata.name}')
+oc -n gitea exec $pod -- grep -i PASSWORD_SIGNIN /data/gitea/conf/app.ini
+```
+
+**Related**: the `gitea-admin` Keycloak user (SSO identity for the Gitea
+admin account) is created by the realm import (`mta-ui/mta-realm-import.yaml`).
+Its email must match the Gitea-local account's email — that is what triggers
+the linking page instead of auto-creating a second, unprivileged account.
